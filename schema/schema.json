@@ -1,0 +1,99 @@
+{
+  "schema": {
+    "name": "LogonPath",
+    "display_name": "LogonPath (logon-executed paths and AD object ACLs)",
+    "version": "v1.0.0",
+    "namespace": "LogonPath"
+  },
+  "node_kinds": [
+    {
+      "name": "LogonPath_Target",
+      "display_name": "Logon Path Target",
+      "description": "A file, share or directory executed or read at logon: logon script, home directory, roaming profile, RDS home or profile path.",
+      "is_display_kind": true,
+      "icon": "folder-open",
+      "color": "#7b2d8b",
+      "info": {
+        "overview": {
+          "title": "Overview",
+          "position": 1,
+          "markdown": {
+            "content": "Resolved from the **scriptPath**, **homeDirectory**, **profilePath**, **msTSHomeDirectory** or **msTSProfilePath** attribute of an AD object. When the target is reachable over SMB, the DACL is read and every principal holding a write-bearing ACE is linked here.\n\n`local_only` is set when the attribute holds a local path (`C:\\...`): no remote ACL exists, and no write edge is emitted for it."
+          }
+        }
+      }
+    }
+  ],
+  "relationship_kinds": [
+    {
+      "name": "LogonPath_UsedBy",
+      "description": "The target is executed or read by this object at logon.",
+      "is_traversable": true,
+      "info": {
+        "abuse": {
+          "title": "Abuse",
+          "position": 1,
+          "markdown": {
+            "content": "Whoever can write the target runs code as every object using it, at their next logon. A logon script used by a Domain Admin is a direct path to that account."
+          }
+        }
+      }
+    },
+    {
+      "name": "LogonPath_Write",
+      "description": "Write-bearing ACE on the logon target (GenericAll, GenericWrite, WriteData, AppendData, WriteDAC, WriteOwner).",
+      "is_traversable": true,
+      "info": {
+        "abuse": {
+          "title": "Abuse",
+          "position": 1,
+          "markdown": {
+            "content": "Replace or append to the file. The payload executes as each object linked by `LogonPath_UsedBy` the next time it logs on. No elevated right is needed beyond write on the file."
+          }
+        }
+      }
+    },
+    {
+      "name": "LogonPath_WriteAttr",
+      "description": "Object-specific ACE granting write on a single AD attribute, resolved through the schema (servicePrincipalName, msDS-KeyCredentialLink, msDS-AllowedToActOnBehalfOfOtherIdentity, altSecurityIdentities, userAccountControl...).",
+      "is_traversable": true,
+      "info": {
+        "abuse": {
+          "title": "Abuse",
+          "position": 1,
+          "markdown": {
+            "content": "The `attribute` property names the target attribute and `attack` maps the known abuse. Writing `servicePrincipalName` enables targeted kerberoasting; `msDS-KeyCredentialLink` enables shadow credentials; `msDS-AllowedToActOnBehalfOfOtherIdentity` enables RBCD; `altSecurityIdentities` enables ADCS ESC14."
+          }
+        }
+      }
+    },
+    {
+      "name": "LogonPath_ExtendedRight",
+      "description": "Control-access ACE carrying a named extended right (User-Force-Change-Password, DS-Replication-Get-Changes...).",
+      "is_traversable": true,
+      "info": {
+        "abuse": {
+          "title": "Abuse",
+          "position": 1,
+          "markdown": {
+            "content": "The `right` property names the extended right granted on the target object."
+          }
+        }
+      }
+    },
+    {
+      "name": "LogonPath_WriteObject",
+      "description": "Generic write-bearing ACE on the object itself (GenericAll, GenericWrite, WriteDAC, WriteOwner, CreateChild...).",
+      "is_traversable": true,
+      "info": {
+        "abuse": {
+          "title": "Abuse",
+          "position": 1,
+          "markdown": {
+            "content": "Emitted from object ACLs collected over LDAP, so controls missed by the native collector still appear on the graph."
+          }
+        }
+      }
+    }
+  ]
+}
