@@ -27,6 +27,12 @@ Principal -[LogonPath_WriteObject]-> AD object      (generic write ACE)
 | `msTSHomeDirectory` | UNC, or flagged `local_only` |
 | `msTSProfilePath` | UNC, or flagged `local_only` |
 
+**Scripts pushed by GPO** — every policy object (`gPCFileSysPath`) is walked for
+`User\Scripts\Logon` and `Machine\Scripts\Startup`, both `scripts.ini` and
+`psscripts.ini`. Each declared script becomes a `LogonPath_Target` node with a
+`LogonPath_UsedBy` edge to the GPO's `objectid`, so a writable script that runs
+on every machine of the domain shows up as a path.
+
 For each target it reads the DACL over SMB and keeps write-bearing ACEs
 (`GenericAll`, `GenericWrite`, `WriteData`, `AppendData`, `WriteDAC`,
 `WriteOwner`).
@@ -73,6 +79,15 @@ and extended rights are discovered after the bind:
 
 # also dump the raw LDAP result as LDIF
 ./logondigest.py --dc 10.10.10.10 -u user -p 'pass' --ldif dump.ldif
+
+# LDAPS (falls back to 389 with a warning if 636 is broken)
+./logondigest.py --dc dc01.corp.local -u user -p 'pass' --ldaps
+
+# several domain controllers in one payload
+./logondigest.py --dc "dc01.corp.local, dc02.corp.local" -u user -p 'pass'
+
+# skip GPO parsing, and how many parallel SMB readers
+./logondigest.py --dc 10.10.10.10 -u user -p 'pass' --no-gpo --threads 16
 ```
 
 ## Streaming results to your machine
@@ -174,7 +189,12 @@ RETURN p
 
 - Local paths (`C:\...`) have no remotely readable ACL: flagged `local_only`,
   no write edge emitted.
-- GPO logon/startup scripts (`Scripts.ini` under SYSVOL) are not collected yet.
+- One forest per run: several `--dc` values are collected into one payload, but
+  cross-domain SIDs resolved by name only work inside the domains you passed.
+- File ACLs need either a working SMB2 `QUERY_INFO` or `smbcacls` on the host
+  running the collector. Some servers return an empty security descriptor to
+  impacket (seen on Server 2019) — the fallback covers it only when `smbcacls`
+  is installed, otherwise the node carries `acl_error`.
 - Inherited ACEs are kept as edges: a grant inherited from a parent share is
   real, it just isn't a direct grant.
 - The edges attach to existing AD nodes by `objectid` (the SID). If SharpHound
@@ -186,7 +206,7 @@ RETURN p
 ## Roadmap
 
 - [x] extension `schema.json`
-- [ ] GPO script collection (`gPCFileSysPath` → `Scripts.ini` → SYSVOL ACL)
+- [x] GPO script collection (`gPCFileSysPath` → `Scripts.ini` → SYSVOL ACL)
 - [x] ingest via API (`PUT /api/v2/extensions`, then `file-upload/start|{id}|{id}/end`)
 - [ ] ACE inheritance chain in edge properties
 
