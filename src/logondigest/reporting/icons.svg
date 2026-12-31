@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="symbols">
+  <symbol id="icon-directory" viewBox="0 0 24 24">
+    <rect x="9" y="3" width="6" height="5" rx="1"/>
+    <path d="M12 8v4M5 15v-3h14v3"/>
+    <rect x="2" y="15" width="6" height="6" rx="1"/>
+    <rect x="16" y="15" width="6" height="6" rx="1"/>
+  </symbol>
+  <symbol id="icon-guide" viewBox="0 0 24 24">
+    <path d="M12 6C8.5 4 5 4 2 4.8V19c3-.8 6.5-.8 10 1.2C15.5 18.2 19 18.2 22 19V4.8C19 4 15.5 4 12 6Zm0 0v14"/>
+  </symbol>
+  <symbol id="icon-moon" viewBox="0 0 24 24">
+    <path d="M20.8 14.2A9.1 9.1 0 0 1 9.8 3.2a9.1 9.1 0 1 0 11 11Z"/>
+  </symbol>
+  <symbol id="icon-sun" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="4"/>
+    <path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9 6.3 6.3m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/>
+  </symbol>
+  <symbol id="icon-all" viewBox="0 0 24 24">
+    <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+    <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+  </symbol>
+  <symbol id="icon-potential" viewBox="0 0 24 24">
+    <rect x="5" y="5" width="14" height="14" rx="2.5" transform="rotate(45 12 12)"/>
+    <path d="M12 8v4.5m0 3.2v.2" stroke-width="2.1"/>
+  </symbol>
+  <symbol id="icon-indeterminate" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9" stroke-dasharray="3.2 2.45"/>
+    <path d="M9.8 9.1a2.3 2.3 0 1 1 3.5 2.1c-.9.6-1.3.8-1.3 1.8m0 3v.1"/>
+  </symbol>
+  <symbol id="icon-confirmed" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9"/>
+    <path d="m8 12 2.8 2.8L16.5 9"/>
+  </symbol>
+  <symbol id="icon-path" viewBox="0 0 24 24">
+    <path d="M2.5 7V5.8a1.8 1.8 0 0 1 1.8-1.7H9l2.4 2.6h8.2a1.9 1.9 0 0 1 1.9 1.9v9.1a1.9 1.9 0 0 1-1.9 1.9H4.4a1.9 1.9 0 0 1-1.9-1.9Z" fill="currentColor" fill-opacity=".09"/>
+    <path d="M2.5 9.5h19"/>
+  </symbol>
+  <symbol id="icon-object" viewBox="0 0 24 24">
+    <path d="m12 2 9 5v10l-9 5-9-5V7Z" fill="currentColor" fill-opacity=".09"/>
+    <path d="m3 7 9 5 9-5m-9 5v10M7.5 4.5l9 5"/>
+  </symbol>
+  <symbol id="icon-filter" viewBox="0 0 24 24">
+    <path d="M3 5.5h18M6 12h12m-9 6.5h6"/>
+  </symbol>
+  <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="icon-return" viewBox="0 0 24 24"><path d="M5 4v9a3 3 0 0 0 3 3h12m-4-4 4 4-4 4"/></symbol>
+  <symbol id="icon-up" viewBox="0 0 24 24"><path d="M12 20V4m-6 6 6-6 6 6"/></symbol>
+</svg>

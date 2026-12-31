@@ -4,20 +4,27 @@
 [![Offline package coverage target 95%](https://img.shields.io/badge/offline_coverage_target-95%25-197555)](docs/development.md#verification)
 [![MIT license](https://img.shields.io/badge/license-MIT-334956)](LICENSE)
 
-[Guide en français](docs/fr.md) · [English demo](examples/report.html) · [Démo française](examples/report-fr.html) · [Evidence and limitations](docs/evidence.md) · [Changes](CHANGELOG.md)
+[Sample report](examples/report.html) · [Evidence and limitations](docs/evidence.md) · [Changes](CHANGELOG.md) · [French guide](docs/fr.md)
 
 **LogonDigest** helps administrators review permissions on Active Directory objects and paths referenced at sign-in. It distinguishes an observed allow entry from an incomplete check. Reports work offline in a browser and include a suggested review step for each observation.
 
+> [!IMPORTANT]
+> **Intended use and responsibility**
+>
+> LogonDigest is intended solely for educational purposes and authorized security assessments. Only assess systems you own or have explicit permission to test. You are responsible for how you use this tool, the data you collect, and compliance with applicable laws.
+>
+> LogonDigest is provided “as is” without warranty. To the fullest extent permitted by applicable law, the author and contributors are not liable for any claims, losses, or damages arising from the use or misuse of this software. See the [MIT License](LICENSE).
+
 ## Try it with fictional data
 
-From this checkout, install the reporting CLI with [pipx](https://pipx.pypa.io/).
+Download the [sample HTML report](examples/report.html) and open it in your browser. The moon icon switches to dark mode. To generate the same report locally, install the reporting CLI with [pipx](https://pipx.pypa.io/) from this checkout.
 
 ```sh
 pipx install .
 logondigest demo --json audit-demo.json --html report-demo.html
 ```
 
-Open `report-demo.html` locally. Choose **Paths** and **Indeterminate** to see which three checks lack a conclusion. Expand a row to see the next step. The counts beside the filters follow your selection of resource type. Coverage always describes the full report.
+In the report, choose **Paths** and **Indeterminate** to find the three inconclusive checks. Expand **Studio profile** to see the suggested follow-up. The filter counts reflect the selected resource type. Coverage always describes the full report.
 
 The HTML contains no scripts, telemetry, external fonts or API calls. Filters only change what appears on screen. Printing includes all observations, so treat the entire file as sensitive when working with real data. Choose fresh file names for each export.
 
@@ -30,11 +37,13 @@ Coverage 9/12 (75.0%)
 
 The demo checks six paths and six objects. Three of the paths have insufficient evidence. The 75% figure measures how much of this sample could be assessed. It says nothing about the percentage of secure accounts.
 
-To validate an existing [audit file](examples/audit.json) and render it in French, run the following command. Imported resource names stay exactly as supplied. For the fictional dataset with French names, use `logondigest demo --lang fr` with a fresh `--html` path.
+To validate an existing [audit file](examples/audit.json) and generate an English report, run the following command.
 
 ```sh
-logondigest report examples/audit.json --lang fr --html report-fr.html
+logondigest report examples/audit.json --html access-review.html
 ```
+
+English is the default. Add `--lang fr` for a [French report](examples/report-fr.html). Imported resource names stay exactly as supplied.
 
 ## Reading a result
 

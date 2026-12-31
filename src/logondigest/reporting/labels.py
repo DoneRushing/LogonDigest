@@ -4,15 +4,15 @@ from ..models import Reason
 
 MESSAGES = {
     "title": ("Access review", "Revue des accès"),
-    "demo": ("Sample data", "Données fictives"),
+    "demo": ("Sample report", "Données fictives"),
     "local": ("Local report", "Rapport local"),
+    "theme": ("Dark mode", "Mode sombre"),
     "note": (
-        "An allow entry in an access control list (ACL) does not establish effective access. "
-        "Check the actual permissions with the resource owner.",
-        "Les listes de contrôle d’accès (ACL) indiquent les autorisations déclarées. "
-        "Les droits effectifs restent à vérifier.",
+        "An ACL entry shows a declared permission. Verify effective access separately.",
+        "Une entrée d’ACL décrit un droit déclaré. L’accès effectif reste à vérifier.",
     ),
-    "coverage": ("Review coverage", "Couverture des contrôles"),
+    "coverage": ("Coverage", "Couverture"),
+    "assessed": ("assessed", "évalués"),
     "path": ("Path", "Chemin"),
     "object": ("AD object", "Objet AD"),
     "paths": ("Paths", "Chemins"),
@@ -36,11 +36,11 @@ MESSAGES = {
     "guide": ("Reading guide", "Guide de lecture"),
     "back": ("Back to top", "Haut de page"),
     "potential_note": (
-        "The ACL contains a matching allow entry. Its effect still needs verification.",
+        "The access control list (ACL) contains a matching allow entry. Verify its effect.",
         "L’ACL contient une autorisation correspondante. Son effet reste à vérifier.",
     ),
     "indeterminate_note": (
-        "Missing or conflicting evidence prevents a conclusion. The check still counts toward the total.",
+        "Evidence is missing or conflicting. This check still counts toward the total.",
         "Les informations manquent ou se contredisent. Le contrôle reste inclus dans le total.",
     ),
     "confirmed_note": (

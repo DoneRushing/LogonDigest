@@ -10,6 +10,28 @@ from logondigest.reporting.html import render
 from logondigest.validation import load_report
 
 
+def test_default_demo_is_an_english_offline_report():
+    body = render(demo())
+    assert body == render(demo("en"), "en")
+    assert '<html lang="en">' in body
+    assert "Access review" in body and "Sample report" in body
+    assert "Studio shared folder" in body and "Dossier partagé" not in body
+    assert 'role="switch"' in body and 'aria-label="Dark mode"' in body
+    assert 'for="dark"' in body and 'id="dark"' in body
+    assert body.count('aria-controls="results"') == 5
+    assert body.count('id="results"') == 1
+
+
+def test_coverage_meter_counts_assessed_rows_only():
+    sample = render(demo())
+    assert "9/12 assessed" in sample
+    assert 'stroke-dasharray="75.000000 100"' in sample
+    assert sample.count('d="M60 2v14"') == 12
+    assert 'stroke-dasharray="0.000000 100"' in render(Report(()))
+    one = Report((Observation("Example", Subject.OBJECT, Reason.ALLOW),))
+    assert 'stroke-dasharray="100.000000 100"' in render(one)
+
+
 def test_french_demo_keeps_its_source_labels_on_reimport(tmp_path):
     data = tmp_path / "demo.json"
     french = tmp_path / "demo.html"
@@ -61,6 +83,7 @@ def test_larger_sample_uses_a_bounded_bar():
     body = render(Report((*checks, Observation("Unreadable", Subject.PATH, Reason.UNREADABLE))))
     assert "24/25" in body and "96.0%" in body
     assert 'style="flex:24"' in body and 'style="flex:1"' in body
+    assert 'd="M60 2v14"' not in body
     assert body.count("<details ") == 25
 
 
