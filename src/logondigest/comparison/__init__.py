@@ -1,4 +1,4 @@
-"""Compare coverage within one audit without making claims about changes over time."""
+"""Report-wide coverage, independent of filters or pagination."""
 
 from dataclasses import dataclass
 
@@ -21,7 +21,14 @@ class Counts:
 
     @property
     def coverage(self) -> str:
-        return f"{self.assessed / self.total:.1%}" if self.total else "N/A"
+        if not self.total:
+            return "N/A"
+        rounded = f"{self.assessed / self.total:.1%}"
+        if self.indeterminate and rounded == "100.0%":
+            return "<100%"
+        if self.assessed and rounded == "0.0%":
+            return "<0.1%"
+        return rounded
 
 
 def summarize(report: Report, scope: Subject | None = None) -> Counts:

@@ -81,8 +81,7 @@ def test_cli_exit_code_and_redaction(tmp_path, monkeypatch, capsys, responses):
             str(output),
             "--bloodhound",
             "https://api.invalid",
-            "--bh-token",
-            "token-private",
+            "--prompt-token",
         ]
     )
     success = responses[-1] == FINISHED

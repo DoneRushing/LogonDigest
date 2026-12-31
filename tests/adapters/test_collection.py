@@ -1,0 +1,220 @@
+"""Synthetic reads only. Verify incomplete inputs cannot become successful exports."""
+
+import json
+import os
+import warnings
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+import pytest
+from ldap3.extend.standard.PagedSearch import paged_search_generator
+
+from adapters import cli, graph, identity, legacy
+from logondigest.comparison import summarize
+from logondigest.exceptions import AuditError
+from logondigest.models import Collection, Reason
+from logondigest.validation import load_report
+
+
+def source_args(path: Path):
+    return [
+        "--domain",
+        "fiction.invalid",
+        "--dc",
+        "directory.invalid",
+        "--user",
+        "fixture",
+        "--mode",
+        "objects",
+        "--no-acl",
+        "--audit",
+        str(path),
+    ]
+
+
+def fake_connection(status, rows):
+    conn = Mock()
+    conn.check_names = False
+    conn.auto_referrals = False
+    conn.raise_exceptions = False
+    conn.strategy = SimpleNamespace(sync=True, thread_safe=False)
+
+    def returned(**kw):
+        assert kw.pop("generator") is True
+        return paged_search_generator(conn, **kw)
+
+    conn.extend.standard.paged_search = returned
+
+    def search(*args, **kwargs):
+        conn.response = rows
+        conn.result = {"referrals": None, "result": status}
+        return status == 0
+
+    conn.search.side_effect = search
+    return conn
+
+
+@pytest.mark.parametrize(("status", "count"), [(0, 0), (50, 0), (0, 1), (4, 1)])
+def test_completeness_status_before_export(status, count, tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    row = {
+        "type": "searchResEntry",
+        "dn": "Fiction",
+        "attributes": {"objectSid": "placeholder", "nTSecurityDescriptor": b"synthetic"},
+    }
+    conn = fake_connection(status, [row] * count)
+    path = tmp_path / "audit.json"
+    with (
+        patch.object(legacy, "ldap_bind", return_value=conn),
+        patch.object(legacy, "discover_contexts", return_value=("fiction", "cfg", "root")),
+        patch.object(legacy, "load_attribute_map", return_value={}),
+        patch.object(legacy, "load_rights_map", return_value={}),
+        patch.object(graph, "parse_dacl", return_value=[]),
+        patch.object(cli, "bh_upload") as submit,
+    ):
+        result = cli.main(source_args(path))
+    conn.unbind.assert_called_once()
+    submit.assert_not_called()
+    assert not (tmp_path / "payload.json").exists()
+    assert result == (1 if status else 0)
+    if status:
+        assert not path.exists()
+        assert "Incomplete" in capsys.readouterr().err
+    else:
+        report = load_report(path)
+        assert report.collection is Collection.COMPLETE
+        assert len(report.items) == count
+        assert "placeholder" not in path.read_text()
+        assert summarize(report).coverage == ("100.0%" if count else "N/A")
+
+
+@pytest.mark.parametrize("result", [None, {}, {"result": False}, {"result": 0, "referrals": ["x"]}])
+def test_unconfirmed_final_response(result):
+    c = Mock(result=result)
+    c.extend.standard.paged_search.return_value = []
+    with pytest.raises(AuditError):
+        list(legacy.paged(c, "fixture", "fixture", []))
+
+
+def test_unexpected_record_aborts_iteration():
+    with pytest.raises(AuditError):
+        list(legacy.paged(fake_connection(0, [{"type": "searchResRef"}]), "demo", "test", []))
+
+
+@pytest.mark.parametrize("flag", ["--password", "-p", "--bh-pass", "--hashes", "-H", "--bh-token"])
+def test_retired_secrets_are_rejected_without_echo(flag, capsys):
+    with pytest.raises(SystemExit) as exc:
+        cli.main([flag, "sensitive-value"])
+    assert exc.value.code == 2
+    assert "sensitive-value" not in capsys.readouterr().err
+
+
+def test_private_terminal_required(tmp_path):
+    def would_echo(prompt):
+        warnings.warn("cannot disable echo", cli.getpass.GetPassWarning, stacklevel=2)
+        pytest.fail("No input after echo fallback")
+
+    for failure in (would_echo, EOFError(), KeyboardInterrupt(), OSError()):
+        with (
+            patch.object(cli.getpass, "getpass", side_effect=failure),
+            patch.object(cli, "_collect_target") as collect,
+        ):
+            assert cli.main(source_args(tmp_path / "review.json")) == 1
+            collect.assert_not_called()
+    with patch.object(cli.getpass, "getpass", return_value=" "), pytest.raises(AuditError):
+        cli._secret("fixture")
+
+
+def test_preflight_happens_before_prompts(tmp_path):
+    old = tmp_path / "old.json"
+    old.write_text("unchanged")
+    with patch.object(cli.getpass, "getpass") as ask:
+        assert cli.main(source_args(old)) == 1
+        args = source_args(tmp_path / "audit.json")
+        assert cli.main([*args, "--out", str(tmp_path / "audit.json")]) == 1
+        assert cli.main([*args, "--zip"]) == 1
+        assert cli.main([*args, "--prompt-token"]) == 1
+        assert (
+            cli.main(
+                [
+                    *args,
+                    "--out",
+                    str(tmp_path / "graph.json"),
+                    "--zip",
+                    "--schema",
+                    str(tmp_path / "unknown"),
+                ]
+            )
+            == 1
+        )
+        ask.assert_not_called()
+    assert old.read_text() == "unchanged"
+
+
+def test_repeated_rows_do_not_inflate_coverage_or_change_ids():
+    key = b"fiction"
+    ok = {"sid": "one", "sd": b"fiction"}
+    unknown = {"sid": "two"}
+
+    def convert(rows):
+        with patch.object(graph, "parse_dacl", return_value=[]):
+            _, report = graph.build_payload(
+                rows, "fiction", {}, {}, {}, paths=False, identity_key=key
+            )
+            return report
+
+    original = convert([ok, unknown])
+    repeated = convert([unknown] + [ok] * 9)
+    assert repeated.duplicates == 8
+    assert set(original.items) == set(repeated.items)
+    assert summarize(original).coverage == summarize(repeated).coverage == "50.0%"
+    for rows in ([ok, {"sid": "one"}], [{"sid": "one"}, ok]):
+        mixed = convert(rows)
+        assert len(mixed.items) == 1
+        assert mixed.items[0].reason is Reason.PARTIAL
+    assert convert([{"dn": "fixture"}]).items[0].reason is Reason.PARTIAL
+    with pytest.raises(AuditError):
+        convert([{}])
+
+
+def test_path_identity_is_scoped_and_stable():
+    rows = [
+        {"domain": f"{n}.invalid", "sid": str(n), "paths": {"profilePath": r"C:\local"}}
+        for n in range(2)
+    ]
+
+    def scoped(data):
+        return graph.build_payload(
+            data, "fiction", {}, {}, {}, objects=False, read_acls=False, identity_key=b"demo"
+        )[1]
+
+    result = scoped(rows + rows)
+    assert len(result.items) == 2
+    assert set(result.items) == set(scoped(rows[::-1]).items)
+    assert all(r.reason is Reason.LOCAL for r in result.items)
+    assert not any(word in json.dumps(result.as_dict()) for word in ("invalid", "C:"))
+    with pytest.raises(AuditError):
+        scoped([{"paths": {"profilePath": "example"}}])
+
+
+def test_key_is_persistent_and_private(tmp_path):
+    path = identity.identity_path()
+    with patch.object(Path, "home", return_value=tmp_path):
+        assert identity.load_identity_key() == identity.load_identity_key()
+    assert len(path.read_bytes()) == 32
+    if os.name == "posix":
+        assert path.stat().st_mode & 0o777 == 0o600
+        path.chmod(0o644)
+        with pytest.raises(AuditError):
+            identity.load_identity_key()
+        path.chmod(0o600)
+    path.write_bytes(b"damaged")
+    with pytest.raises(AuditError):
+        identity.load_identity_key()
+    assert path.read_bytes() == b"damaged"
+    if os.name == "posix":
+        link = tmp_path / "link"
+        link.symlink_to(path)
+        with patch.object(identity, "identity_path", return_value=link), pytest.raises(AuditError):
+            identity.load_identity_key()

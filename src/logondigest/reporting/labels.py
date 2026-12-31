@@ -11,6 +11,18 @@ MESSAGES = {
         "An ACL entry shows a declared permission. Verify effective access separately.",
         "Une entrée d’ACL décrit un droit déclaré. L’accès effectif reste à vérifier.",
     ),
+    "unknown": (
+        "Legacy audit. Collection completeness is unknown. Coverage applies only to supplied rows.",
+        "Ancien audit. Complétude inconnue. La couverture porte uniquement sur les lignes reçues.",
+    ),
+    "partial": (
+        "Incomplete collection. Coverage applies only to received observations.",
+        "Collecte incomplète. La couverture porte uniquement sur les observations reçues.",
+    ),
+    "duplicates": (
+        "Duplicate object records excluded from coverage: {count}.",
+        "Enregistrements d’objets en double exclus du calcul de couverture : {count}.",
+    ),
     "coverage": ("Coverage", "Couverture"),
     "assessed": ("assessed", "évalués"),
     "path": ("Path", "Chemin"),

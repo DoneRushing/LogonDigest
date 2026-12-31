@@ -10,6 +10,21 @@ from ..config import local_path
 from ..exceptions import AuditError
 
 
+def check_outputs(*paths: Path | None) -> None:
+    """Detect collisions before expensive work. Creation still uses O_EXCL."""
+    seen: set[Path] = set()
+    for path in paths:
+        if path is None:
+            continue
+        local_path(path)
+        if not path.parent.is_dir():
+            raise AuditError("Choose an existing output directory.")
+        name = path.parent.resolve() / path.name
+        if name in seen or path.is_symlink() or path.exists():
+            raise AuditError("Export exists or has a repeated name. Choose a new file name.")
+        seen.add(name)
+
+
 @contextmanager
 def private_file(path: Path) -> Iterator[BinaryIO]:
     """Use a trusted private directory. Windows permissions come from its ACL."""

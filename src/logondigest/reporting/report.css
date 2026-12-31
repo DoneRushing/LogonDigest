@@ -369,3 +369,5 @@ footer p {padding-top:1rem; border-top:1px solid var(--line); color:var(--muted)
   dl {margin:.65rem 0}
   footer p {padding-top:.6rem}
 }
+
+.collection-note {padding:.8rem 1rem; margin-bottom:1rem; background:var(--paper); border-inline-start:3px solid var(--amber); color:var(--body); font-size:.92rem}

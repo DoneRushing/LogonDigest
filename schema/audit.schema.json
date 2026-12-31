@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LogonDigest local audit",
+  "description": "Versions 1 and 2. Prefer v2. The CLI additionally checks UTF-8 byte size, duplicate keys, printable labels, canonical label uniqueness within a scope and unique IDs.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "synthetic", "items"],
+      "properties": {
+        "format": {"const": "logondigest.audit/1"},
+        "synthetic": {"type": "boolean"},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/legacy"}}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "synthetic", "items", "identity_space", "collection", "duplicates"],
+      "properties": {
+        "format": {"const": "logondigest.audit/2"},
+        "synthetic": {"type": "boolean"},
+        "identity_space": {"$ref": "#/$defs/id"},
+        "collection": {"enum": ["complete", "partial"]},
+        "duplicates": {"type": "integer", "minimum": 0},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/observation"}}
+      }
+    }
+  ],
+  "$defs": {
+    "id": {"type": "string", "minLength": 32, "maxLength": 32, "pattern": "^[a-f0-9]{32}$"},
+    "label": {
+      "type": "string", "minLength": 1, "maxLength": 140,
+      "pattern": "^(?=.*\\S)[^\\u0000-\\u001f\\u007f-\\u009f]+$"
+    },
+    "reasonByScope": {
+      "type": "object",
+      "required": ["scope", "reason"],
+      "oneOf": [
+        {
+          "properties": {
+            "scope": {"const": "path"},
+            "reason": {
+              "enum": ["allow_observed", "no_matching_allow", "not_requested", "local_only",
+                       "unreadable", "incomplete_evidence", "conflicting_entries"]
+            }
+          }
+        },
+        {
+          "properties": {
+            "scope": {"const": "object"},
+            "reason": {
+              "enum": ["allow_observed", "no_matching_allow", "missing_descriptor", "invalid_descriptor",
+                       "unreadable", "incomplete_evidence", "conflicting_entries"]
+            }
+          }
+        }
+      ]
+    },
+    "observation": {
+      "type": "object",
+      "description": "The reader derives permission and confidence from reason.",
+      "required": ["label", "id", "scope", "reason"],
+      "properties": {"label": {"$ref": "#/$defs/label"}, "id": {"$ref": "#/$defs/id"}},
+      "allOf": [{"$ref": "#/$defs/reasonByScope"}],
+      "unevaluatedProperties": false
+    },
+    "legacy": {
+      "type": "object",
+      "required": ["label", "scope", "reason", "permission", "confidence"],
+      "properties": {"label": {"$ref": "#/$defs/label"}},
+      "allOf": [{"$ref": "#/$defs/reasonByScope"}],
+      "oneOf": [
+        {
+          "properties": {
+            "reason": {"const": "allow_observed"},
+            "permission": {"const": "present"},
+            "confidence": {"const": "potential"}
+          }
+        },
+        {
+          "properties": {
+            "reason": {"const": "no_matching_allow"},
+            "permission": {"const": "absent"},
+            "confidence": {"const": "confirmed"}
+          }
+        },
+        {
+          "properties": {
+            "reason": {"not": {"enum": ["allow_observed", "no_matching_allow"]}},
+            "permission": {"const": "unknown"},
+            "confidence": {"const": "indeterminate"}
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  }
+}

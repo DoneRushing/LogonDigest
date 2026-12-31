@@ -1,7 +1,6 @@
 """Offline commands, installed with pipx."""
 
 import argparse
-import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -10,9 +9,9 @@ from . import __version__
 from .comparison import summarize
 from .demo import demo
 from .exceptions import AuditError
-from .reporting.files import write_text
+from .reporting.files import check_outputs, write_text
 from .reporting.html import render
-from .validation import load_report
+from .validation import encode_report, load_report
 
 
 def parser() -> argparse.ArgumentParser:
@@ -25,7 +24,7 @@ def parser() -> argparse.ArgumentParser:
     ):
         command = commands.add_parser(name, help=description, allow_abbrev=False)
         if name == "report":
-            command.add_argument("input", type=Path, help="Local logondigest.audit/1 JSON")
+            command.add_argument("input", type=Path, help="Local audit JSON (v1 or v2)")
         else:
             command.add_argument("--json", type=Path, help="Write fictional observations")
         command.add_argument("--html", type=Path, help="Write a standalone HTML report")
@@ -38,9 +37,10 @@ def parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
+        check_outputs(getattr(args, "json", None), args.html)
         report = demo(args.lang) if args.command == "demo" else load_report(args.input)
         if args.command == "demo" and args.json:
-            write_text(args.json, json.dumps(report.as_dict(), indent=2) + "\n")
+            write_text(args.json, encode_report(report))
         if args.html:
             write_text(args.html, render(report, args.lang))
     except AuditError as exc:
