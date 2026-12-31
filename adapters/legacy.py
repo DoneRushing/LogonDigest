@@ -79,9 +79,8 @@ def split_unc(unc):
         return parts[0], parts[1], parts[2]
     if len(parts) == 2:
         return parts[0], parts[1], ""
-    if len(parts) == 1:
-        return parts[0], "", ""
-    return "", "", ""
+    # str.split() always returns at least one field, even for empty input.
+    return parts[0], "", ""
 
 
 def bits(mask, table):

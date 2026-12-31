@@ -144,6 +144,15 @@ def test_descriptor_parser_distinguishes_absent_empty_and_unsupported(monkeypatc
     body.__getitem__ = Mock(side_effect={"Sid": Mock(), "Mask": {"Mask": 0}}.__getitem__)
     dacl["Data"][0]["AceFlags"] = 16
     assert legacy.parse_dacl(header)[0][-1] is True
+    body.fields = {"Sid": True, "Mask": True, "Flags": 1, "ObjectType": bytes(16)}
+    body.__getitem__.side_effect = {
+        "Sid": Mock(),
+        "Mask": {"Mask": 0},
+        **{"Flags": 1, "ObjectType": bytes(16)},
+    }.__getitem__
+    dacl["Data"][0].update(AceType=6, AceFlags=2)
+    _, allow, _, guid, inherited = legacy.parse_dacl(header)[0]
+    assert not allow and not inherited and guid == "00000000-0000-0000-0000-000000000000"
 
 
 def test_session_failure_closes_resources_and_redacts_messages(monkeypatch):
@@ -180,3 +189,63 @@ def test_unreadable_descriptor_never_uses_an_external_program(monkeypatch):
     pool.conn.side_effect = ImportError()
     with pytest.raises(ImportError):
         legacy.read_file_aces(FILE, pool)
+
+
+def test_empty_context_still_unbinds():
+    with patch("ldap3.Connection") as factory:
+        conn = factory.return_value
+        conn.entries = []
+        assert legacy.discover_domain("directory.invalid") is None
+        conn.unbind.assert_called_once()
+
+
+@pytest.mark.parametrize("code", [0xC0000034, 0xC000003A])
+def test_specific_missing_status_only_applies_before_any_data(code):
+    class Missing(Exception):
+        def getErrorCode(self):
+            return code
+
+    pool = Mock()
+    read = pool.conn.return_value.getFile
+    read.side_effect = Missing()
+    assert legacy.smb_read_text(pool, FILE) is None
+
+    def interrupted(share, path, append):
+        append(b"incomplete")
+        raise Missing()
+
+    read.side_effect = interrupted
+    with pytest.raises(AuditError):
+        legacy.smb_read_text(pool, FILE)
+
+
+def test_fictional_policy_file_keeps_only_declared_references():
+    entry = {"attributes": {"gPCFileSysPath": FILE, "displayName": "Example"}}
+    contents = "0CmdLine=fixture.txt\n1CmdLine=" + FILE
+    with (
+        patch.object(legacy, "paged", return_value=[entry]),
+        patch.object(legacy, "smb_read_text", side_effect=[contents, None, None, None]),
+    ):
+        result = legacy.collect_gpo_scripts(None, "fixture", None)
+    assert len(result) == 2
+    assert result[0]["unc"].startswith(FILE) and result[0]["unc"].endswith(r"\fixture.txt")
+    assert result[1]["unc"] == FILE
+    assert all(r["gpo_name"] == "Example" for r in result)
+
+
+def test_file_review_releases_handles_on_success_parser_failure_and_exhaustion(monkeypatch):
+    fake = SimpleNamespace(smb3=SimpleNamespace(SMB2_0_INFO_SECURITY=None))
+    monkeypatch.setitem(sys.modules, "impacket", fake)
+    pool = Mock()
+    conn = pool.conn.return_value
+    conn.getSMBServer.return_value.queryInfo.return_value = b"synthetic"
+    with patch.object(legacy, "parse_dacl", return_value=[]) as parse:
+        assert legacy.read_file_aces(FILE, pool) == ([], None)
+        parse.assert_called_once_with(b"synthetic")
+        parse.side_effect = ImportError
+        with pytest.raises(ImportError):
+            legacy.read_file_aces(FILE, pool)
+        conn.openFile.side_effect = OSError("0xc00000ba")
+        assert legacy.read_file_aces(FILE, pool) == (None, "unreadable")
+    assert conn.closeFile.call_count == 2
+    assert conn.disconnectTree.call_count == 3 and conn.openFile.call_count == 4

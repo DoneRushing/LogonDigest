@@ -292,3 +292,27 @@ def test_second_source_failure_prevents_all_requested_exports(tmp_path):
     assert read.call_count == 2
     serialize.assert_not_called()
     assert not any(file.exists() for file in (audit, graph_path, ldif))
+
+
+def test_optional_policy_cleanup_on_both_paths():
+    args = SimpleNamespace(user="test", ldif=None)
+    scope = SimpleNamespace(objects=False, read_gpo=True)
+    with (
+        patch.object(legacy, "discover_contexts", return_value=("fixture", "cfg", "root")),
+        patch.object(legacy, "collect_objects", return_value=([], "")),
+        patch.object(legacy, "SmbPool") as pool,
+        patch.object(legacy, "collect_gpo_scripts", return_value=[{"kind": "test"}]) as read,
+    ):
+        result = cli._collect_bound(args, None, scope, "fiction", "")
+        assert result["gpo"] == [{"kind": "test", "domain": "fiction"}]
+        read.side_effect = AuditError("incomplete")
+        with pytest.raises(AuditError):
+            cli._collect_bound(args, None, scope, "fiction", "")
+        assert pool.return_value.close.call_count == 2
+
+
+def test_archive_suffix_for_custom_filename(tmp_path):
+    assert cli.zip_paths(tmp_path / "data.custom") == (
+        tmp_path / "data.custom.zip",
+        tmp_path / "data.custom-extension.zip",
+    )
