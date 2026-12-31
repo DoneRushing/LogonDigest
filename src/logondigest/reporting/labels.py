@@ -4,49 +4,69 @@ from ..models import Reason
 
 MESSAGES = {
     "title": ("Access review", "Revue des accès"),
-    "scope": ("Directory permissions", "Autorisations de l’annuaire"),
-    "demo": ("Synthetic data", "Données fictives"),
+    "demo": ("Sample data", "Données fictives"),
     "local": ("Local report", "Rapport local"),
     "note": (
-        "The review covers matching ACL entries. Effective access requires a separate check.",
-        "Cette revue porte sur les entrées des ACL. Les droits effectifs restent à vérifier.",
+        "An allow entry in an access control list (ACL) does not establish effective access. "
+        "Check the actual permissions with the resource owner.",
+        "Les listes de contrôle d’accès (ACL) indiquent les autorisations déclarées. "
+        "Les droits effectifs restent à vérifier.",
     ),
-    "coverage": ("Review coverage", "Couverture"),
+    "coverage": ("Review coverage", "Couverture des contrôles"),
     "path": ("Path", "Chemin"),
-    "object": ("Object", "Objet"),
+    "object": ("AD object", "Objet AD"),
     "paths": ("Paths", "Chemins"),
-    "objects": ("Objects", "Objets"),
-    "all": ("All", "Tout"),
+    "objects": ("AD objects", "Objets AD"),
+    "all": ("All findings", "Tous les constats"),
     "confirmed": ("Confirmed", "Confirmé"),
     "potential": ("Potential", "Potentiel"),
     "indeterminate": ("Indeterminate", "Indéterminé"),
-    "confirmed_note": ("No matching allow entry", "Aucune autorisation correspondante"),
-    "potential_note": ("Access needs validation", "Accès à vérifier"),
-    "indeterminate_note": ("Evidence is insufficient", "Preuves insuffisantes"),
-    "filter": ("Filter by confidence", "Filtrer par niveau de confiance"),
-    "items": ("Observations", "Observations"),
-    "subject": ("Subject", "Élément"),
+    "filter": ("Filter findings", "Filtrer les constats"),
+    "scope": ("Filter by type", "Filtrer par type"),
+    "both": ("All types", "Tous les types"),
+    "items": ("Findings", "Constats"),
+    "subject": ("Resource", "Ressource"),
     "type": ("Type", "Type"),
-    "finding": ("Evidence", "Constat"),
+    "finding": ("ACL evidence", "Constat"),
     "confidence": ("Confidence", "Confiance"),
     "next": ("Review step", "Vérification conseillée"),
-    "empty": ("No matching observations.", "Aucune observation correspondante."),
-    "footer": ("Generated locally", "Généré localement"),
+    "empty": ("No findings for this selection.", "Aucun constat pour cette sélection."),
+    "no_data": ("This report has no observations.", "Ce rapport ne contient aucun constat."),
+    "unavailable": ("N/A", "N/D"),
+    "guide": ("Reading guide", "Guide de lecture"),
+    "back": ("Back to top", "Haut de page"),
+    "potential_note": (
+        "The ACL contains a matching allow entry. Its effect still needs verification.",
+        "L’ACL contient une autorisation correspondante. Son effet reste à vérifier.",
+    ),
+    "indeterminate_note": (
+        "Missing or conflicting evidence prevents a conclusion. The check still counts toward the total.",
+        "Les informations manquent ou se contredisent. Le contrôle reste inclus dans le total.",
+    ),
+    "confirmed_note": (
+        "No matching allow entry was found in the ACL reviewed. Other access may exist.",
+        "Seule l’absence d’autorisation correspondante dans l’ACL examinée est confirmée. "
+        "D’autres droits peuvent exister.",
+    ),
+    "coverage_note": (
+        "Coverage is the share of findings that could be assessed. It does not measure security.",
+        "La couverture indique la part des contrôles évaluables. Elle ne mesure pas le niveau de sécurité.",
+    ),
 }
 
 # Each code has a concise finding and one practical next step in each language.
 GUIDANCE = {
     Reason.ALLOW: (
-        ("Allow entry observed", "Ask the owner to confirm effective access and business need."),
+        ("Allow entry found", "Ask the owner to confirm effective access and the business need."),
         (
             "Autorisation relevée",
-            "Faire valider les droits effectifs et le besoin par le responsable.",
+            "Demander au responsable de confirmer les droits effectifs et le besoin métier.",
         ),
     ),
     Reason.NO_MATCH: (
         (
             "No matching allow entry",
-            "Keep this result scoped to the reviewed ACL. Other access may exist.",
+            "Limit this conclusion to the ACL reviewed. Other permissions may grant access.",
         ),
         (
             "Aucune autorisation correspondante",
@@ -54,18 +74,15 @@ GUIDANCE = {
         ),
     ),
     Reason.CONFLICT: (
-        ("Allow and deny entries", "Have the owner review restrictions and group membership."),
-        ("Autorisations et refus", "Vérifier les restrictions et les groupes avec le responsable."),
+        ("Allow and deny entries", "Review restrictions and group membership with the owner."),
+        ("Autorisation et refus", "Vérifier les restrictions et les groupes avec le responsable."),
     ),
     Reason.UNREADABLE: (
-        ("ACL unavailable", "Record the gap and ask the owner for a verified access review."),
-        (
-            "ACL inaccessible",
-            "Consigner la lacune et demander au responsable une revue des droits.",
-        ),
+        ("ACL unavailable", "Ask the owner for a readable copy of the ACL."),
+        ("ACL inaccessible", "Demander au responsable une copie lisible de l’ACL."),
     ),
     Reason.LOCAL: (
-        ("Local path only", "Ask the endpoint owner to review local permissions."),
+        ("Local path only", "Ask the device owner to review local permissions."),
         ("Chemin local", "Demander au responsable du poste de vérifier les droits locaux."),
     ),
     Reason.SKIPPED: (
@@ -84,7 +101,10 @@ GUIDANCE = {
         ("Descripteur non vérifié", "Faire vérifier le relevé d’origine avant toute modification."),
     ),
     Reason.PARTIAL: (
-        ("Incomplete evidence", "Document which parts of the review could not be verified."),
+        (
+            "Incomplete evidence",
+            "Document which parts of the review could not be verified.",
+        ),
         ("Preuves incomplètes", "Consigner les éléments qui restent à vérifier."),
     ),
 }

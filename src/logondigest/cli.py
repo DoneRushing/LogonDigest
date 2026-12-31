@@ -29,14 +29,16 @@ def parser() -> argparse.ArgumentParser:
         else:
             command.add_argument("--json", type=Path, help="Write fictional observations")
         command.add_argument("--html", type=Path, help="Write a standalone HTML report")
-        command.add_argument("--lang", choices=["en", "fr"], default="en", help="Report language")
+        command.add_argument(
+            "--lang", choices=["en", "fr"], default="en", help="Report and demo language"
+        )
     return root
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parser().parse_args(argv)
     try:
-        report = demo() if args.command == "demo" else load_report(args.input)
+        report = demo(args.lang) if args.command == "demo" else load_report(args.input)
         if args.command == "demo" and args.json:
             write_text(args.json, json.dumps(report.as_dict(), indent=2) + "\n")
         if args.html:

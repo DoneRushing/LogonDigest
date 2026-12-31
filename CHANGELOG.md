@@ -21,4 +21,5 @@
 ### Distribution and documentation
 
 - Add an offline report CLI with English and French HTML output, synthetic data and a screenshot of the BloodHound CE frontend using simulated API responses.
+- Show coverage for paths and directory objects separately. Filter observations by confidence and resource type, then expand individual review steps. Printing includes all observations.
 - Add local pytest, Ruff, mypy and branch coverage checks, a Python dependency review template and a manual release checklist.

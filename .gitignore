@@ -25,3 +25,4 @@ report*.html
 !examples/payload.json
 !examples/audit.json
 !examples/report.html
+!examples/report-fr.html

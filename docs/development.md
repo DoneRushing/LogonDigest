@@ -22,8 +22,12 @@ To refresh demo artifacts, render them into an empty output directory, review th
 
 ```sh
 logondigest demo --json audit-demo.json --html report-demo.html
-logondigest report audit-demo.json --lang fr --html report-fr.html
+logondigest demo --lang fr --html report-fr.html
 ```
+
+Compare these exports with `examples/audit.json`, `examples/report.html` and `examples/report-fr.html`. The French demo uses localized fictional names. The `report` command preserves the labels in its input.
+
+With JavaScript disabled, select **Indeterminate**. Switching from **Paths** to **AD objects** should change the count from three to zero without changing the coverage. Check the empty selection, the keyboard controls and a narrow viewport. Print the filtered demo in Chromium and verify that the printout includes all twelve observations and review steps.
 
 ## Dependency review
 

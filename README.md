@@ -4,7 +4,7 @@
 [![Offline package coverage target 95%](https://img.shields.io/badge/offline_coverage_target-95%25-197555)](docs/development.md#verification)
 [![MIT license](https://img.shields.io/badge/license-MIT-334956)](LICENSE)
 
-[Guide en français](docs/fr.md) · [Local report](examples/report.html) · [Evidence and limitations](docs/evidence.md) · [Changes](CHANGELOG.md)
+[Guide en français](docs/fr.md) · [English demo](examples/report.html) · [Démo française](examples/report-fr.html) · [Evidence and limitations](docs/evidence.md) · [Changes](CHANGELOG.md)
 
 **LogonDigest** helps administrators review permissions on Active Directory objects and paths referenced at sign-in. It distinguishes an observed allow entry from an incomplete check. Reports work offline in a browser and include a suggested review step for each observation.
 
@@ -17,18 +17,20 @@ pipx install .
 logondigest demo --json audit-demo.json --html report-demo.html
 ```
 
-Open `report-demo.html` locally. Filter by confidence and expand a row to see the recommended check. The report has no scripts, telemetry, external fonts or API calls. Choose fresh file names for each export.
+Open `report-demo.html` locally. Choose **Paths** and **Indeterminate** to see which three checks lack a conclusion. Expand a row to see the next step. The counts beside the filters follow your selection of resource type. Coverage always describes the full report.
+
+The HTML contains no scripts, telemetry, external fonts or API calls. Filters only change what appears on screen. Printing includes all observations, so treat the entire file as sensitive when working with real data. Choose fresh file names for each export.
 
 ```text
 12 observations | 6 confirmed | 3 potential | 3 indeterminate
 Coverage 9/12 (75.0%)
 ```
 
-![Offline report with coverage, evidence and a review step](docs/assets/report.png)
+![Access review showing three of six paths assessed, all six AD objects assessed and the first review step expanded](docs/assets/report.png)
 
 The demo checks six paths and six objects. Three of the paths have insufficient evidence. The 75% figure measures how much of this sample could be assessed. It says nothing about the percentage of secure accounts.
 
-To validate an existing [audit file](examples/audit.json) and render it in French, run the following command.
+To validate an existing [audit file](examples/audit.json) and render it in French, run the following command. Imported resource names stay exactly as supplied. For the fictional dataset with French names, use `logondigest demo --lang fr` with a fresh `--html` path.
 
 ```sh
 logondigest report examples/audit.json --lang fr --html report-fr.html
@@ -57,7 +59,7 @@ The [LogonPath schema](schema/schema.json) marks all five relationship kinds as 
 | Component | Support or verification |
 | --- | --- |
 | Reporting CLI | Python 3.10–3.14 on Linux. No third-party runtime packages |
-| Browser | Standalone HTML in current browsers. Filters and disclosures tested in Chromium with JavaScript disabled |
+| Browser | Standalone HTML tested in Chromium, Firefox and WebKit with JavaScript disabled. The type filter uses CSS `:has()`. Older browsers retain confidence filters |
 | Report input | `logondigest.audit/1` UTF-8 JSON, up to 16 MiB. OpenGraph and LDIF are separate formats |
 | Source checkout | `logondigest.py` delegates to `adapters/`. The original directory and file integrations remain source-only |
 | Directory transport | Verified LDAPS only, no automatic downgrade or referral chasing |
