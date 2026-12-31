@@ -60,6 +60,7 @@ def document(
     lang: str,
     synthetic: bool,
     *,
+    panels: str,
     title: str,
     subtitle: str,
     filter_title: str,
@@ -149,7 +150,8 @@ def document(
 <nav aria-label="{escape(filter_title)}">{"".join(links)}</nav>
 <div class="version">LogonDigest <span>v{__version__}</span></div></div></aside>
 <article>
-<h1>{escape(page_title)}</h1>
+{panels}
+<h1 class="page-title">{escape(page_title)}</h1>
 <p class="subtitle">{escape(subtitle)}</p>
 {metrics}{notice_html}{navigation}{content}{_pager(nav, fr)}
 <footer id="guide"><div class="guide-head"><h2>{t["guide"]}</h2><a href="#top">{t["back"]}{_icon("up")}</a></div>

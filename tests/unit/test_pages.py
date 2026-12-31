@@ -14,7 +14,7 @@ from logondigest.comparison.changes import compare
 from logondigest.comparison.tracking import Status, carry_forward
 from logondigest.demo import demo
 from logondigest.exceptions import AuditError
-from logondigest.models import Collection
+from logondigest.models import Collection, Reason
 from logondigest.reporting import pages
 from logondigest.reporting.changes import write_comparison
 from logondigest.reporting.large import write_html
@@ -226,7 +226,10 @@ def test_final_write_failure_rolls_back_only_files_this_export_created(tmp_path,
 
 
 def test_large_tracking_index_uses_safe_text_and_points_to_exact_rows(tmp_path, assert_offline):
-    data = batch(10_001)
+    # Keep one group of 41 pages, including the final one-row page. A mix of
+    # indeterminate and assessed items would split into two separate groups.
+    sample = batch(10_001)
+    data = replace(sample, items=tuple(replace(row, reason=Reason.ALLOW) for row in sample.items))
     changes = compare(data, data)
     register = carry_forward(changes)
     uid = changes.items[-1].resource_id

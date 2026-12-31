@@ -29,7 +29,8 @@ def test_demo_roundtrip_and_committed_data(tmp_path, capsys):
     body = french.read_text(encoding="utf-8")
     assert "75,0 %" in body and "Revue des accès" in body
     assert body.count("<details ") == 12
-    assert body.count('<input type="radio"') == 4
+    assert body.count('type="radio" name="filter"') == 4
+    assert body.count('type="radio" name="view"') == 3
     assert main(["demo", "--html", str(english)]) == 1
     assert main(["report", str(tmp_path / "absent")]) == 1
 

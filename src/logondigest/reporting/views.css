@@ -1,0 +1,98 @@
+/* Every screen is local. The switch is a native, keyboard-operable radio group. */
+.view-switch {display:flex;gap:1.75rem;border:0;border-bottom:1px solid var(--line);padding:0;margin:-.65rem 0 1.65rem;min-width:0;order:-1}
+.view-switch legend {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.view-switch label {display:flex;align-items:center;text-align:center;padding:.65rem 0 .85rem;color:var(--muted);font-size:.91rem;line-height:1.35;font-weight:580;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}
+.view-switch label:hover {color:var(--ink)}
+.view-switch input:checked+label {color:var(--accent);border-color:currentColor}
+.view-switch input:focus-visible+label {outline:3px solid var(--focus);outline-offset:3px}
+.provenance {display:flex;flex-wrap:wrap;gap:.28rem 1.25rem;font-size:.81rem;color:var(--muted);margin:0 0 1.05rem;overflow-wrap:anywhere}
+.provenance b {color:var(--body)}
+.provenance code {font:normal .8rem var(--mono)}
+.summary-view,.tracker-view,.assignment,.history,.single-record,.grid .decision {display:none}
+.report:has(#view-summary:checked) .layout {display:block}
+.report:has(#view-summary:checked) aside,
+.report:has(#view-summary:checked) .layout>input,
+article:has(#view-summary:checked)>:not(.view-switch,.summary-view,.provenance,.collection-note,footer) {display:none!important}
+.report:has(#view-summary:checked) article {display:block;max-width:70rem;margin:auto}
+article:has(#view-summary:checked) .summary-view,
+article:has(#view-tracker:checked) .tracker-view {display:block}
+.summary-view>p,.tracker-view>p {font-size:.91rem;max-width:86ch;color:var(--muted);margin:.55rem 0 1.35rem}
+.summary-view h2 {margin-top:1.7rem}
+.summary-view .no-dates,.summary-view .privacy-note {margin:1rem 0;font-size:.83rem;color:var(--muted)}
+.facts {display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:1rem;padding:1rem 0;border-block:1px solid var(--line);margin:1rem 0}
+.facts dt {color:var(--muted);font-size:.8rem;margin:0 0 .25rem}
+.facts dd {font-size:clamp(1.05rem,1.58vw,1.35rem);font-weight:655;letter-spacing:-.03em;line-height:1.25;overflow-wrap:anywhere}
+.summary-view>.facts:first-of-type dd {color:var(--accent)}
+.breakdown {background:var(--paper);border:1px solid var(--line);border-radius:.7rem;padding:1.15rem 1.5rem;margin-top:1.4rem}
+.breakdown h2 {margin:0 0 1.2rem}
+.snapshot-bar {display:grid;grid-template-columns:6rem minmax(0,1fr) minmax(9rem,auto);align-items:center;gap:1rem;margin-top:.85rem;font-size:.875rem}
+.snapshot-bar b {font-weight:565}
+.snapshot-bar strong {text-align:right;font-size:.87rem;font-weight:600;overflow-wrap:anywhere}
+.snapshot-bar span {display:flex;height:1rem;border-radius:.2rem;overflow:hidden;background:var(--line)}
+.seg-allowed {background:var(--amber)}
+.seg-unknown {background:var(--neutral)}
+.seg-clear {background:var(--accent)}
+.breakdown table {width:100%;margin-top:1.4rem;border-collapse:collapse;font-size:.87rem;color:var(--body)}
+.breakdown th,.breakdown td {padding:.52rem .7rem;text-align:right;font-weight:520;border-top:1px solid var(--rule)}
+.breakdown th:first-child {text-align:left;padding-left:0}
+.breakdown thead th {font-size:.79rem;color:var(--muted)}
+.breakdown i {display:block}
+.breakdown th i {width:.65rem;height:.65rem;margin-right:.65rem;border-radius:2px;display:inline-block}
+article:has(#view-tracker:checked) :is(.totals,.intro>div,.subtitle,.columns) {display:none}
+article:has(#view-tracker:checked)>.page-title {font-size:1.13rem;letter-spacing:-.02em;margin:1rem 0}
+article:has(#view-tracker:checked) .change[data-status] :is(.direction,.before,.after),
+article:has(#view-tracker:checked) .ledger details[data-status] :is(.finding,.status,.scope,.index) {display:none}
+article:has(#view-tracker:checked) details[data-status] summary {
+ display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,.82fr) minmax(0,.86fr) 1.15rem;
+ align-items:center;overflow-wrap:anywhere;gap:.8rem
+}
+article:has(#view-tracker:checked) details[data-status] :is(.assignment,.decision,.history) {display:block}
+article:has(#view-tracker:checked) .record>div:is(:nth-child(2),:nth-child(3)),
+article:has(#view-tracker:checked) .single-record>div:nth-child(-n+2) {display:none}
+article:has(#view-tracker:checked) .record>div:nth-child(4) {flex-basis:auto}
+.assignment small,.decision small {display:block;font-size:.77rem;color:var(--muted)}
+.assignment,.decision {font-size:.84rem}
+.assignment small {margin-bottom:.12rem}
+.decision {font-weight:610}
+.decision.attention small {color:var(--amber)}
+article:has(#view-tracker:checked) .single-record {display:flex;gap:.85rem 2rem;flex-wrap:wrap;margin:0;padding:0 1.2rem 1rem;color:var(--body);font-size:.84rem;overflow-wrap:anywhere}
+.single-record dt {font-size:.78rem;color:var(--muted);margin-bottom:.15rem}
+.history {margin:0 1.2rem;padding:.92rem 0 1rem;border-top:1px solid var(--line);font-size:.82rem;color:var(--body);overflow-wrap:anywhere}
+.history ol {margin:1rem 0 0 .3rem;list-style:none;padding:0}
+.history li {border-left:2px solid var(--line);position:relative;padding-left:1.15rem;padding-bottom:1rem}
+.history li:last-child {padding-bottom:0}
+.history li:before {content:"";position:absolute;left:-.35rem;top:.3rem;width:.56rem;height:.56rem;background:var(--accent);border-radius:50%}
+.history li div:nth-child(2) {color:var(--muted);margin:.16rem 0 .32rem}
+.history li b {color:var(--ink)}
+@media screen and (max-width:64rem) {
+ .view-switch {order:-1;margin:.6rem 0 1rem}
+ .tracker-view {order:-1}
+ .intro {margin-top:0}
+ .report:has(#view-summary:checked) article {padding:0}
+ .provenance {order:-1}
+}
+@media screen and (max-width:48rem) {
+ .view-switch {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+ .view-switch label {justify-content:center;overflow-wrap:anywhere;font-size:.81rem}
+ .facts {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .summary-view h1,.tracker-view h1 {font-size:1.48rem}
+ .breakdown {padding:.8rem}
+ .breakdown th,.breakdown td {padding:.45rem .27rem;overflow-wrap:anywhere}
+ .snapshot-bar {grid-template-columns:1fr 2fr;gap:.4rem}
+ .snapshot-bar span {grid-row:2;grid-column:1/-1}
+ article:has(#view-tracker:checked) details[data-status] summary {grid-template-columns:minmax(0,1fr) minmax(0,1fr) 1.15rem;gap:.65rem .5rem}
+ article:has(#view-tracker:checked) details[data-status] summary :is(.resource,strong) {grid-area:1/1/2/3}
+ article:has(#view-tracker:checked) details[data-status] summary .chevron-icon {grid-area:1/3/2/4}
+ article:has(#view-tracker:checked) details[data-status] .decision {grid-area:3/1/4/4;text-align:left;display:flex;flex-wrap:wrap;gap:.45rem}
+ article:has(#view-tracker:checked) details[data-status] .assignment {grid-row:2}
+}
+@media print {
+ .view-switch,.privacy-note {display:none}
+ .summary-view h1,.tracker-view h1 {font-size:1.6rem}
+ .facts,.breakdown,.provenance {break-inside:avoid}
+ .breakdown i {print-color-adjust:exact}
+ .summary-view h2 {margin:0 0 .5rem}
+ .summary-view+.tracker-view~footer {padding-top:1rem}
+ .history li {break-inside:avoid}
+ article:has(#view-tracker:checked) details[data-status] summary {grid-template-columns:1.5fr 1fr 1fr 1fr}
+}

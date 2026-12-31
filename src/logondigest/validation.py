@@ -33,7 +33,7 @@ def parse_date(value: object) -> date:
         raise InvalidReport("Use YYYY-MM-DD for review dates.") from None
 
 
-def _context(value: object) -> AuditContext:
+def parse_context(value: object) -> AuditContext:
     required = {"observed_on", "source_id", "mode", "file_acls", "policies"}
     if not isinstance(value, dict) or set(value) != required:
         raise InvalidReport("Expected a complete audit context.")
@@ -153,7 +153,9 @@ def _parse(data: dict[str, Any]) -> Report:
         ambiguous = data.get("ambiguous_records", 0)
         if type(ambiguous) is not int or ambiguous < 0:
             raise InvalidReport("Invalid ambiguous record count.")
-    context = _context(data["context"]) if "context" in data else None
+    context = parse_context(data["context"]) if "context" in data else None
+    if context and context.mode == "paths" and (duplicates or ambiguous):
+        raise InvalidReport("An audit limited to paths cannot exclude object records.")
     rows = []
     labels: set[tuple[Subject, str]] = set()
     seen: set[str] = set()

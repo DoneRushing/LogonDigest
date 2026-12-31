@@ -1,103 +1,53 @@
-"""Local human decisions kept separate from observed evidence and computed changes."""
+"""Private review registers bound to an identity space, source and collection settings."""
 
 import json
 from dataclasses import dataclass, replace
 from datetime import date
-from enum import Enum
 from pathlib import Path
 
 from ..exceptions import InvalidReport
-from ..models import Subject
-from ..validation import VALID_REASONS, identifier, parse_date, read_json
+from ..models import AuditContext
+from ..validation import identifier, parse_context, read_json
 from .changes import Comparison
+from .decisions import (
+    CLOSED,
+    OUTSIDE,
+    Decision,
+    Due,
+    HistoryEntry,
+    Status,
+    parse_decision,
+    validate_pair,
+)
+
+__all__ = [
+    "Decision",
+    "Due",
+    "HistoryEntry",
+    "Status",
+    "Tracking",
+    "carry_forward",
+    "load_tracking",
+]
 
 LEGACY = "logondigest.tracking/1"
-FORMAT = "logondigest.tracking/2"
-OUTSIDE = "outside_audit"
+PREVIOUS = "logondigest.tracking/2"
+FORMAT = "logondigest.tracking/3"
 LIMIT = 64 * 1024 * 1024
+_UNBOUND = "Tracking requires matching collection contexts. Compare without tracking instead."
 
 
-class Status(str, Enum):
-    OPEN = "open"
-    REVIEW = "in_review"
-    RESOLVED = "resolved"
-    ACCEPTED = "accepted"
-    REVALIDATE = "needs_review"
-
-
-CLOSED = {Status.RESOLVED, Status.ACCEPTED}
-
-
-class Due(str, Enum):
-    OVERDUE = "overdue"
-    TODAY = "today"
-    UPCOMING = "upcoming"
-    UNSCHEDULED = "unscheduled"
-
-
-@dataclass(frozen=True)
-class Decision:
-    scope: Subject
-    owner: str = ""
-    status: Status = Status.OPEN
-    justification: str = ""
-    next_review: str = ""
-    evidence: str = ""
-    previous_status: Status | None = None
-    compared_from: str = ""
-
-    def due(self, today: date) -> Due:
-        if not self.next_review:
-            return Due.UNSCHEDULED
-        if self.next_review == today.isoformat():
-            return Due.TODAY
-        return Due.OVERDUE if self.next_review < today.isoformat() else Due.UPCOMING
-
-    def __post_init__(self) -> None:
-        for name, value, limit in (
-            ("owner", self.owner, 120),
-            ("justification", self.justification, 1000),
-            ("next_review", self.next_review, 10),
-        ):
-            if not isinstance(value, str) or not value.isprintable() or len(value) > limit:
-                raise InvalidReport(
-                    f"Invalid tracking field {name}. Limit is {limit} printable characters."
-                )
-        if self.next_review:
-            parse_date(self.next_review)
-        for value in (self.compared_from, self.evidence):
-            if not isinstance(value, str) or (
-                value not in ("", OUTSIDE) and value not in VALID_REASONS[self.scope]
-            ):
-                raise InvalidReport("Invalid tracking evidence.")
-        if (
-            bool(self.compared_from) != bool(self.evidence)
-            or self.compared_from == self.evidence == OUTSIDE
-        ):
-            raise InvalidReport("Inconsistent tracking evidence.")
-        if self.status is Status.REVALIDATE:
-            if self.previous_status not in CLOSED:
-                raise InvalidReport("A revalidation flag must preserve a closed decision.")
-        elif self.previous_status is not None:
-            raise InvalidReport("Unexpected previous decision.")
-        if (self.status in CLOSED or self.status is Status.REVALIDATE) and (
-            not self.owner.strip() or not self.justification.strip()
-        ):
-            raise InvalidReport(
-                "Resolving or accepting a finding requires an owner and justification."
-            )
-
-    def as_dict(self) -> dict[str, str | None]:
-        return {
-            "scope": self.scope.value,
-            "owner": self.owner,
-            "status": self.status.value,
-            "justification": self.justification,
-            "next_review": self.next_review,
-            "evidence": self.evidence,
-            "compared_from": self.compared_from,
-            "previous_status": self.previous_status.value if self.previous_status else None,
-        }
+def _check_context(previous: AuditContext | None, current: AuditContext | None) -> None:
+    if previous is None and current is None:
+        return
+    if (
+        previous is None
+        or current is None
+        or previous.source_id != current.source_id
+        or previous.settings != current.settings
+        or previous.observed_on > current.observed_on
+    ):
+        raise InvalidReport(_UNBOUND)
 
 
 @dataclass
@@ -105,6 +55,27 @@ class Tracking:
     identity_space: str
     synthetic: bool
     items: dict[str, Decision]
+    before_id: str = ""
+    after_id: str = ""
+    context: AuditContext | None = None
+
+    def _check_source(self, result: Comparison) -> None:
+        if result.identity_space != self.identity_space or result.synthetic != self.synthetic:
+            raise InvalidReport("Tracking belongs to a different source or identity key.")
+        _check_context(result.before_context, result.after_context)
+        if result.after_context is None and not result.synthetic:
+            raise InvalidReport(_UNBOUND)
+        _check_context(self.context, result.after_context)
+
+    def validate_for(self, result: Comparison) -> None:
+        """Reject unrelated or stale private registers even in direct HTML calls."""
+        self._check_source(result)
+        if self.before_id != result.before_id or self.after_id != result.after_id:
+            raise InvalidReport("Tracking has not been reconciled with this audit pair.")
+        for change in result.items:
+            decision = self.items.get(change.resource_id)
+            if decision is None or decision.scope is not change.scope:
+                raise InvalidReport("Tracking does not cover the current audit pair.")
 
     def update(
         self,
@@ -114,6 +85,7 @@ class Tracking:
         status: str | None,
         justification: str | None,
         next_review: str | None,
+        on: date | None = None,
     ) -> None:
         identifier(uid, "tracking ID")
         if uid not in self.items:
@@ -121,7 +93,7 @@ class Tracking:
         if all(value is None for value in (owner, status, justification, next_review)):
             raise InvalidReport("Specify at least one decision field to update.")
         current = self.items[uid]
-        self.items[uid] = replace(
+        updated = replace(
             current,
             owner=current.owner if owner is None else owner.strip(),
             status=current.status if status is None else Status(status),
@@ -130,11 +102,17 @@ class Tracking:
             next_review=current.next_review if next_review is None else next_review,
         )
 
+        if updated != current:
+            self.items[uid] = updated.record(
+                current, "updated", on or date.today(), self.before_id, self.after_id
+            )
+
     def alerts(self, result: Comparison, today: date, fr: bool) -> str:
         """Show unaddressed items even when they fall outside both current snapshots."""
         active = {item.resource_id for item in result.items}
         overdue = 0
         historical = 0
+        outside_pending = 0
         pending = 0
         resolved = 0
         for uid, decision in self.items.items():
@@ -143,15 +121,24 @@ class Tracking:
                     overdue += 1
                 else:
                     historical += 1
-            if decision.status is Status.REVALIDATE and uid in active:
-                pending += 1
-                resolved += int(decision.previous_status is Status.RESOLVED)
+            if decision.status is Status.REVALIDATE:
+                if uid in active:
+                    pending += 1
+                    resolved += int(decision.previous_status is Status.RESOLVED)
+                else:
+                    outside_pending += 1
         notes = []
         if pending:
             notes.append(
                 f"À revalider · {pending} (précédemment résolus · {resolved}, acceptés · {pending - resolved})"
                 if fr
                 else f"Needs review · {pending} (previously resolved · {resolved}, accepted · {pending - resolved})"
+            )
+        if outside_pending:
+            notes.append(
+                f"À revalider hors périmètre · {outside_pending}"
+                if fr
+                else f"Needs review outside this comparison · {outside_pending}"
             )
         if overdue:
             notes.append(f"En retard · {overdue}" if fr else f"Overdue · {overdue}")
@@ -168,6 +155,9 @@ class Tracking:
             "format": FORMAT,
             "identity_space": self.identity_space,
             "synthetic": self.synthetic,
+            "before_id": self.before_id,
+            "after_id": self.after_id,
+            "context": self.context.as_dict() if self.context else None,
             "items": [{"id": uid, **self.items[uid].as_dict()} for uid in sorted(self.items)],
         }
         result = json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n"
@@ -178,14 +168,24 @@ class Tracking:
 
 def load_tracking(path: Path) -> Tracking:
     data = read_json(path, LIMIT)
+    version = data.get("format")
+    fields = {"format", "identity_space", "synthetic", "items"}
+    if version == FORMAT:
+        fields.update({"before_id", "after_id", "context"})
     if (
-        set(data) != {"format", "identity_space", "synthetic", "items"}
-        or data["format"] not in (FORMAT, LEGACY)
+        set(data) != fields
+        or version not in (FORMAT, PREVIOUS, LEGACY)
         or not isinstance(data["synthetic"], bool)
         or not isinstance(data["items"], list)
     ):
-        raise InvalidReport("Expected a v1 or v2 tracking file.")
+        raise InvalidReport("Expected a v1, v2 or v3 tracking file.")
     space = identifier(data["identity_space"], "identity_space")
+    before_id = data.get("before_id", "")
+    after_id = data.get("after_id", "")
+    validate_pair(before_id, after_id)
+    context = parse_context(data["context"]) if data.get("context") is not None else None
+    if context and not after_id:
+        raise InvalidReport("Contextual tracking requires both audit references.")
     items: dict[str, Decision] = {}
     for index, row in enumerate(data["items"]):
         if not isinstance(row, dict):
@@ -193,54 +193,56 @@ def load_tracking(path: Path) -> Tracking:
         uid = identifier(row.get("id"), f"items[{index}].id")
         if uid in items:
             raise InvalidReport(f"Duplicate tracking ID at items[{index}].")
-        if data["format"] == LEGACY:
+        if version != FORMAT and "history" in row:
+            raise InvalidReport(f"Unexpected legacy tracking history at items[{index}].")
+        if version == LEGACY:
             if {"evidence", "previous_status", "compared_from"} & row.keys():
                 raise InvalidReport(f"Unexpected legacy tracking field at items[{index}].")
             row = {**row, "evidence": "", "compared_from": "", "previous_status": None}
-        try:
-            decision = Decision(
-                Subject(row["scope"]),
-                row["owner"],
-                Status(row["status"]),
-                row["justification"],
-                row["next_review"],
-                row["evidence"],
-                Status(row["previous_status"]) if row["previous_status"] is not None else None,
-                row["compared_from"],
-            )
-        except (ValueError, KeyError, TypeError):
-            raise InvalidReport(f"Invalid tracking record at items[{index}].") from None
-        if row != {"id": uid, **decision.as_dict()}:
-            raise InvalidReport(f"Unexpected tracking field at items[{index}].")
+        decision = parse_decision(row, index)
+        if context and context.mode not in ("all", decision.scope.value + "s"):
+            raise InvalidReport(f"Resource outside the recorded scope at items[{index}].")
         items[uid] = decision
-    return Tracking(space, data["synthetic"], items)
+    return Tracking(space, data["synthetic"], items, before_id, after_id, context)
 
 
-def carry_forward(comparison: Comparison, prior: Tracking | None = None) -> Tracking:
+def carry_forward(
+    comparison: Comparison, prior: Tracking | None = None, *, as_of: date | None = None
+) -> Tracking:
     """Preserve decisions and require an explicit review after a change in evidence."""
-    if prior and (
-        comparison.identity_space != prior.identity_space or comparison.synthetic != prior.synthetic
-    ):
-        raise InvalidReport("Tracking belongs to a different source or identity key.")
-    items = prior.items.copy() if prior else {}
+    register = Tracking(
+        comparison.identity_space,
+        comparison.synthetic,
+        {},
+        comparison.before_id,
+        comparison.after_id,
+        comparison.after_context,
+    )
+    (prior or register)._check_source(comparison)
+    replay = False
+    if prior:
+        register.items = prior.items.copy()
+        replay = prior.before_id == comparison.before_id and prior.after_id == comparison.after_id
+    review_date = as_of or date.today()
     for change in comparison.items:
         earlier = change.before.value if change.before else OUTSIDE
         latest = change.after.value if change.after else OUTSIDE
-        if change.resource_id not in items:
-            items[change.resource_id] = Decision(
-                change.scope, evidence=latest, compared_from=earlier
-            )
-        elif items[change.resource_id].scope is not change.scope:
+        current = register.items.get(change.resource_id)
+        if current is None:
+            decision = Decision(change.scope, evidence=latest, compared_from=earlier)
+        elif current.scope is not change.scope:
             raise InvalidReport("Tracking type does not match the resource.")
         else:
-            decision = items[change.resource_id]
-            # A reviewer may explicitly confirm this exact transition. Rerunning
-            # it must be idempotent. Also catch changes after a skipped snapshot,
-            # even if the latest observation matches a much older register.
-            changed = earlier != latest and decision.compared_from != earlier
-            if decision.status in CLOSED and (changed or (decision.evidence or earlier) != latest):
+            # Only identical snapshots can be a replay. A second occurrence of
+            # the same transition after a gap still needs a fresh review.
+            transition = earlier != latest and (not replay or current.compared_from != earlier)
+            evidence_changed = (current.evidence or earlier) != latest
+            decision = replace(current, evidence=latest, compared_from=earlier)
+            if current.status in CLOSED and (transition or evidence_changed):
                 decision = replace(
-                    decision, status=Status.REVALIDATE, previous_status=decision.status
+                    decision, status=Status.REVALIDATE, previous_status=current.status
+                ).record(
+                    current, "needs_review", review_date, register.before_id, register.after_id
                 )
-            items[change.resource_id] = replace(decision, evidence=latest, compared_from=earlier)
-    return Tracking(comparison.identity_space, comparison.synthetic, items)
+        register.items[change.resource_id] = decision
+    return register

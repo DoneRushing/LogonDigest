@@ -23,6 +23,21 @@ In this fictional review, **Studio operations** closed a finding on **Studio sha
 
 To try it offline, open the [follow-up report](examples/review.html) on GitHub, choose **Download raw file** and open the saved file in your browser. Select **Needs review** and **Overdue**, then expand **Studio shared folder**.
 
+### Three views in one report
+
+| View | What you can check |
+| --- | --- |
+| [Executive Summary](docs/assets/executive-summary.png) | How much evidence was available, how the counts changed between audits and how many reviews are due |
+| [Technical Review](docs/assets/comparison.png) | The finding for each resource, what the ACL can establish and what still needs verification |
+| [Remediation Tracker](docs/assets/remediation-tracker.png) | Who owns the decision, why it was made, when it changed and when to review it again |
+
+<a href="docs/assets/executive-summary.png"><img src="docs/assets/executive-summary.png" width="49%" alt="Executive Summary showing 11 shared resources, seven assessed in both audits and one overdue decision"></a>
+<a href="docs/assets/remediation-tracker.png"><img src="docs/assets/remediation-tracker.png" width="49%" alt="Remediation Tracker showing Studio operations, three dated decisions and the January review deadline"></a>
+
+The report opens in **Technical Review**. The summary covers the whole audit regardless of filters. For a single audit it shows the current evidence. Compare two audits for trends. Attach a [review register](docs/comparison.md#keep-a-review-register) for deadlines and decision history.
+
+**Keep tracked HTML private.** Switching views leaves the underlying data in the file. To share totals, print **Executive Summary** and inspect the output before sending it.
+
 ## Data sources
 
 The collector in the source checkout reads configured paths and access control lists (ACLs). These records alone cannot establish who signed in, whether a script ran or who has effective access.
@@ -96,15 +111,15 @@ logondigest compare exports/audit.json exports/audit-after.json \
 
 [![Comparison of two fictional audits with the review owner, justification and next review date](docs/assets/comparison.png)](docs/assets/comparison.png)
 
-**Studio shared folder** needs confirmation because its matching allow entry disappeared. **Printing service** is unverifiable because its ACL became unreadable. **Editorial team** is missing from the later audit, so the review scope needs checking. Eight resources have the same finding. An underlying ACL may still have changed.
+**Studio shared folder** needs confirmation because its matching allow entry disappeared. **Printing service** is unverifiable because its ACL became unreadable. **Editorial team** is missing from the later audit, so the review scope needs checking. Six assessed findings stayed the same. Two resources remain indeterminate.
 
-The two audits share **11 of 13 distinct resources (84.6% overlap)**. A warning appears if there are no shared IDs. Check the source, collection settings and dates before interpreting a change. Comparison requires two complete v2 audits from the same identity space. Legacy audits remain readable.
+The two audits share **11 of 13 distinct resources (84.6% overlap)**. Only **7 of those 11 (63.6%)** have enough evidence for an assessment on both dates. If 100 ACLs are unreadable twice, overlap is 100%, joint coverage is 0% and all 100 results remain indeterminate. Check the source, settings and dates before interpreting a change.
 
 The [comparison report](examples/comparison.html) uses [sample decisions](examples/tracking.json). Use [`logondigest track`](docs/comparison.md) to record the owner, decision and next review. Filter by owner, status or deadline. If a permission [returns after closure](#report-preview), **Needs review** preserves the previous decision and its justification. **Overdue** uses the local date at export or a specific `--as-of YYYY-MM-DD`. Save the updated register with `--save-tracking` to carry flags forward.
 
 ## Large reports
 
-Up to and including **10,000 observations**, you get one HTML file. Printing includes all findings, even when the screen is filtered. Comparisons count distinct IDs across both audits.
+Up to and including **10,000 observations**, you get one HTML file. Printing **Technical Review** includes all findings, even when the screen is filtered. Comparisons count distinct IDs across both audits.
 
 Above that limit, `--html review.html` creates three outputs.
 
@@ -148,12 +163,14 @@ The [LogonPath schema](schema/schema.json) marks all five relationship kinds as 
 
 ## Compatibility
 
+Use **v0.3.0 or later** to read audits containing `context` or `ambiguous_records`. The v0.2.0 reader rejects those fields. Upgrade the reader and keep the original audit intact.
+
 | Component | Support or verification |
 | --- | --- |
 | Reporting CLI | Python 3.10–3.14 on Linux. No third-party runtime packages |
 | Browser | Chromium, Firefox and WebKit with and without JavaScript. The single-file type filter uses CSS `:has()` |
 | [Audit JSON](schema/audit.schema.json) | UTF-8, up to 16 MiB on import and export. Read v1 and v2, compare only complete v2 pairs |
-| [Follow-up](docs/comparison.md) | Read v1 and v2 tracking files. Save `logondigest.tracking/2`. `logondigest.comparison/1` omits private decisions |
+| [Follow-up](docs/comparison.md) | Read tracking v1–v3 and write `logondigest.tracking/3`. Reusing real decisions requires matching source metadata. `logondigest.comparison/2` omits decisions and their history |
 | Source checkout | `logondigest.py` delegates to `adapters/`. The original directory and file integrations remain source-only |
 | Directory transport | Verified LDAPS only, no automatic downgrade or referral chasing |
 | Optional API | Verified HTTPS only, no redirects. Response handling tested with mocks |

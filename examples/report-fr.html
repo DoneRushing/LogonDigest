@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-qBknpxKUm0dBnH7CeHUJmyog2/LufbrVnWndhiIMXGY='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-TFHNGJDn3Nc6hu3d4pqFExp+VXV1H+Y3AwTZEyCOcTA='; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LogonDigest · Revue des accès</title>
 <style>* {box-sizing:border-box}
@@ -471,6 +471,104 @@ button:focus-visible,.tools input:focus-visible,.jump input:focus-visible,#more 
  .changes h2 [data-total] {font-size:0}
  .changes h2 [data-total]::after {content:attr(data-total); font-size:.84rem}
 }
+/* Every screen is local. The switch is a native, keyboard-operable radio group. */
+.view-switch {display:flex;gap:1.75rem;border:0;border-bottom:1px solid var(--line);padding:0;margin:-.65rem 0 1.65rem;min-width:0;order:-1}
+.view-switch legend {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.view-switch label {display:flex;align-items:center;text-align:center;padding:.65rem 0 .85rem;color:var(--muted);font-size:.91rem;line-height:1.35;font-weight:580;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-1px}
+.view-switch label:hover {color:var(--ink)}
+.view-switch input:checked+label {color:var(--accent);border-color:currentColor}
+.view-switch input:focus-visible+label {outline:3px solid var(--focus);outline-offset:3px}
+.provenance {display:flex;flex-wrap:wrap;gap:.28rem 1.25rem;font-size:.81rem;color:var(--muted);margin:0 0 1.05rem;overflow-wrap:anywhere}
+.provenance b {color:var(--body)}
+.provenance code {font:normal .8rem var(--mono)}
+.summary-view,.tracker-view,.assignment,.history,.single-record,.grid .decision {display:none}
+.report:has(#view-summary:checked) .layout {display:block}
+.report:has(#view-summary:checked) aside,
+.report:has(#view-summary:checked) .layout>input,
+article:has(#view-summary:checked)>:not(.view-switch,.summary-view,.provenance,.collection-note,footer) {display:none!important}
+.report:has(#view-summary:checked) article {display:block;max-width:70rem;margin:auto}
+article:has(#view-summary:checked) .summary-view,
+article:has(#view-tracker:checked) .tracker-view {display:block}
+.summary-view>p,.tracker-view>p {font-size:.91rem;max-width:86ch;color:var(--muted);margin:.55rem 0 1.35rem}
+.summary-view h2 {margin-top:1.7rem}
+.summary-view .no-dates,.summary-view .privacy-note {margin:1rem 0;font-size:.83rem;color:var(--muted)}
+.facts {display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:1rem;padding:1rem 0;border-block:1px solid var(--line);margin:1rem 0}
+.facts dt {color:var(--muted);font-size:.8rem;margin:0 0 .25rem}
+.facts dd {font-size:clamp(1.05rem,1.58vw,1.35rem);font-weight:655;letter-spacing:-.03em;line-height:1.25;overflow-wrap:anywhere}
+.summary-view>.facts:first-of-type dd {color:var(--accent)}
+.breakdown {background:var(--paper);border:1px solid var(--line);border-radius:.7rem;padding:1.15rem 1.5rem;margin-top:1.4rem}
+.breakdown h2 {margin:0 0 1.2rem}
+.snapshot-bar {display:grid;grid-template-columns:6rem minmax(0,1fr) minmax(9rem,auto);align-items:center;gap:1rem;margin-top:.85rem;font-size:.875rem}
+.snapshot-bar b {font-weight:565}
+.snapshot-bar strong {text-align:right;font-size:.87rem;font-weight:600;overflow-wrap:anywhere}
+.snapshot-bar span {display:flex;height:1rem;border-radius:.2rem;overflow:hidden;background:var(--line)}
+.seg-allowed {background:var(--amber)}
+.seg-unknown {background:var(--neutral)}
+.seg-clear {background:var(--accent)}
+.breakdown table {width:100%;margin-top:1.4rem;border-collapse:collapse;font-size:.87rem;color:var(--body)}
+.breakdown th,.breakdown td {padding:.52rem .7rem;text-align:right;font-weight:520;border-top:1px solid var(--rule)}
+.breakdown th:first-child {text-align:left;padding-left:0}
+.breakdown thead th {font-size:.79rem;color:var(--muted)}
+.breakdown i {display:block}
+.breakdown th i {width:.65rem;height:.65rem;margin-right:.65rem;border-radius:2px;display:inline-block}
+article:has(#view-tracker:checked) :is(.totals,.intro>div,.subtitle,.columns) {display:none}
+article:has(#view-tracker:checked)>.page-title {font-size:1.13rem;letter-spacing:-.02em;margin:1rem 0}
+article:has(#view-tracker:checked) .change[data-status] :is(.direction,.before,.after),
+article:has(#view-tracker:checked) .ledger details[data-status] :is(.finding,.status,.scope,.index) {display:none}
+article:has(#view-tracker:checked) details[data-status] summary {
+ display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,.82fr) minmax(0,.86fr) 1.15rem;
+ align-items:center;overflow-wrap:anywhere;gap:.8rem
+}
+article:has(#view-tracker:checked) details[data-status] :is(.assignment,.decision,.history) {display:block}
+article:has(#view-tracker:checked) .record>div:is(:nth-child(2),:nth-child(3)),
+article:has(#view-tracker:checked) .single-record>div:nth-child(-n+2) {display:none}
+article:has(#view-tracker:checked) .record>div:nth-child(4) {flex-basis:auto}
+.assignment small,.decision small {display:block;font-size:.77rem;color:var(--muted)}
+.assignment,.decision {font-size:.84rem}
+.assignment small {margin-bottom:.12rem}
+.decision {font-weight:610}
+.decision.attention small {color:var(--amber)}
+article:has(#view-tracker:checked) .single-record {display:flex;gap:.85rem 2rem;flex-wrap:wrap;margin:0;padding:0 1.2rem 1rem;color:var(--body);font-size:.84rem;overflow-wrap:anywhere}
+.single-record dt {font-size:.78rem;color:var(--muted);margin-bottom:.15rem}
+.history {margin:0 1.2rem;padding:.92rem 0 1rem;border-top:1px solid var(--line);font-size:.82rem;color:var(--body);overflow-wrap:anywhere}
+.history ol {margin:1rem 0 0 .3rem;list-style:none;padding:0}
+.history li {border-left:2px solid var(--line);position:relative;padding-left:1.15rem;padding-bottom:1rem}
+.history li:last-child {padding-bottom:0}
+.history li:before {content:"";position:absolute;left:-.35rem;top:.3rem;width:.56rem;height:.56rem;background:var(--accent);border-radius:50%}
+.history li div:nth-child(2) {color:var(--muted);margin:.16rem 0 .32rem}
+.history li b {color:var(--ink)}
+@media screen and (max-width:64rem) {
+ .view-switch {order:-1;margin:.6rem 0 1rem}
+ .tracker-view {order:-1}
+ .intro {margin-top:0}
+ .report:has(#view-summary:checked) article {padding:0}
+ .provenance {order:-1}
+}
+@media screen and (max-width:48rem) {
+ .view-switch {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}
+ .view-switch label {justify-content:center;overflow-wrap:anywhere;font-size:.81rem}
+ .facts {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .summary-view h1,.tracker-view h1 {font-size:1.48rem}
+ .breakdown {padding:.8rem}
+ .breakdown th,.breakdown td {padding:.45rem .27rem;overflow-wrap:anywhere}
+ .snapshot-bar {grid-template-columns:1fr 2fr;gap:.4rem}
+ .snapshot-bar span {grid-row:2;grid-column:1/-1}
+ article:has(#view-tracker:checked) details[data-status] summary {grid-template-columns:minmax(0,1fr) minmax(0,1fr) 1.15rem;gap:.65rem .5rem}
+ article:has(#view-tracker:checked) details[data-status] summary :is(.resource,strong) {grid-area:1/1/2/3}
+ article:has(#view-tracker:checked) details[data-status] summary .chevron-icon {grid-area:1/3/2/4}
+ article:has(#view-tracker:checked) details[data-status] .decision {grid-area:3/1/4/4;text-align:left;display:flex;flex-wrap:wrap;gap:.45rem}
+ article:has(#view-tracker:checked) details[data-status] .assignment {grid-row:2}
+}
+@media print {
+ .view-switch,.privacy-note {display:none}
+ .summary-view h1,.tracker-view h1 {font-size:1.6rem}
+ .facts,.breakdown,.provenance {break-inside:avoid}
+ .breakdown i {print-color-adjust:exact}
+ .summary-view h2 {margin:0 0 .5rem}
+ .summary-view+.tracker-view~footer {padding-top:1rem}
+ .history li {break-inside:avoid}
+ article:has(#view-tracker:checked) details[data-status] summary {grid-template-columns:1.5fr 1fr 1fr 1fr}
+}
 </style>
 </head>
 <body>
@@ -566,10 +664,19 @@ LogonDigest</div>
     <span class="ratio">6/6</span>
   </div>
         </section>
-        <div class="version">LogonDigest <span>v0.2.1</span></div>
+        <div class="version">LogonDigest <span>v0.3.0</span></div>
       </div>
     </aside>
     <article>
+      <fieldset class="view-switch"><legend>Vue du rapport</legend><input type="radio" name="view" id="view-summary" value="summary"><label for="view-summary">Synthèse de direction</label><input type="radio" name="view" id="view-technical" value="technical" checked><label for="view-technical">Revue technique</label><input type="radio" name="view" id="view-tracker" value="tracker"><label for="view-tracker">Suivi des corrections</label></fieldset>
+<section class="summary-view"><h1>Synthèse de direction</h1>
+<p>La couverture mesure la part des contrôles évaluables. Comparez deux audits pour suivre les évolutions.</p><dl class="facts"><div><dt>Ressources</dt><dd>12</dd></div><div><dt>Contrôles évaluables</dt><dd>9</dd></div><div><dt>Couverture</dt><dd>75,0 %</dd></div></dl><section class="breakdown"><h2>Résultats de l’audit</h2>
+<div class="snapshot-bar">
+<b>Couverture</b><span aria-hidden="true"><i class="seg-allowed" style="flex:3"></i><i class="seg-unknown" style="flex:3"></i><i class="seg-clear" style="flex:6"></i></span>
+<strong>9/12 · 75,0 %</strong></div><table><thead><tr><th>Preuve dans l’ACL</th><th>Total</th></tr></thead>
+<tbody><tr><th scope="row"><i class="seg-allowed"></i>Autorisation relevée</th><td>3</td></tr><tr><th scope="row"><i class="seg-unknown"></i>Indéterminé</th><td>3</td></tr><tr><th scope="row"><i class="seg-clear"></i>Aucune autorisation correspondante</th><td>6</td></tr></tbody></table></section>
+<p class="no-dates">Aucun registre joint.</p></section>
+<section class="tracker-view"><h1>Suivi des corrections</h1><p>Aucun registre joint. Utilisez --save-tracking avec un audit v2 complet pour créer un registre. Renseignez les décisions avec track puis ajoutez --tracking au rapport pour afficher le suivi.</p></section>
       <div class="intro">
         <div>
           <h1>Revue des accès</h1>
@@ -739,13 +846,35 @@ LogonDigest</div>
   };
   const normalize = text => text.normalize("NFC").trim().toLowerCase();
   const exportId = document.body.dataset.export;
+  const dark = one("#dark");
+  const views = ["summary", "technical", "tracker"];
+  const currentView = () => views.find(key => one("#view-" + key)?.checked) || "technical";
+  // Only presentation preferences cross file boundaries. Keep row anchors intact.
+  let preferences = "";
+  function localLink(href) {
+    const [path, anchor] = href.split("#");
+    const file = path.split("?")[0];
+    if (!exportId || !file.endsWith("-" + exportId + ".html")) return href;
+    return file + preferences + (anchor ? "#" + anchor : "");
+  }
+  function updateLinks() {
+    if (!exportId) return;
+    const params = new URLSearchParams();
+    const view = currentView();
+    if (view !== "technical") params.set("view", view);
+    if (dark.checked) params.set("dark", "1");
+    preferences = params.toString() ? "?" + params : "";
+    document.querySelectorAll('a[href]:not([href^="#"])').forEach(link => {
+      link.setAttribute("href", localLink(link.getAttribute("href")));
+    });
+  }
   const jump = one(".jump");
   if (jump) {
     const input = one("#page-number");
     const go = () => {
       if (!input.reportValidity()) return;
       const number = Number(jump.dataset.start) + input.valueAsNumber - 1;
-      location.assign("page-" + String(number).padStart(5, "0") + "-" + exportId + ".html");
+      location.assign(localLink("page-" + String(number).padStart(5, "0") + "-" + exportId + ".html"));
     };
     jump.hidden = false;
     jump.querySelector("button").addEventListener("click", go);
@@ -760,7 +889,6 @@ LogonDigest</div>
     }
   }
   window.addEventListener("hashchange", reveal);
-  reveal();
 
   document.querySelectorAll("button.copy").forEach(button => { button.hidden = false; });
   document.addEventListener("click", async event => {
@@ -780,7 +908,6 @@ LogonDigest</div>
   });
 
   const tools = one("#tools");
-  if (!tools) return;
   const catalog = one("#catalog");
   const owner = one("#owner");
   const status = one("#status");
@@ -806,7 +933,7 @@ LogonDigest</div>
     }
     return index.rows;
   }
-  const rows = catalog ? readCatalog(catalog) :
+  const rows = !tools ? [] : catalog ? readCatalog(catalog) :
     Array.from(document.querySelectorAll("details[data-row]"), el => {
       const data = el.dataset;
       return [data.row, el.querySelector("strong").textContent,
@@ -832,10 +959,15 @@ LogonDigest</div>
     }
   }
   const ownerField = one("#owner");
+  const selects = [ownerField, status, due, type].filter(el => el?.tagName === "SELECT");
+  const categories = Array.from(document.querySelectorAll('input[name="filter"]'));
+  const hasText = () => Boolean(query?.value || (ownerField?.tagName === "INPUT" && ownerField.value));
   const searchable = rows.map(r => normalize([r[0], r[1], r[2], r[4], statuses.get(r[5]), deadlines.get(r[6]), r[7]].join(" ")));
   const menu = new Map(Array.from(document.querySelectorAll(".menu a"), a => [a.hash, a]));
   let filtered = [];
+  let pageNumber = 0;
   function showPage(number) {
+    pageNumber = number;
     const first = number * pageSize;
     const pages = Math.ceil(filtered.length / pageSize);
     const fragment = document.createDocumentFragment();
@@ -843,7 +975,7 @@ LogonDigest</div>
       const link = create("a", "");
       // Only generated local filenames from this export can be destinations.
       if (!/^page-[0-9]+-[a-f0-9]{32}\.html$/.test(file) || !file.endsWith("-" + exportId + ".html")) continue;
-      link.href = file + "#row-" + encodeURIComponent(id);
+      link.href = localLink(file + "#row-" + encodeURIComponent(id));
       const summary = create("span", "");
       summary.append(create("strong", name), create("small", evidence), create("code", id));
       link.append(summary);
@@ -860,6 +992,7 @@ LogonDigest</div>
     more.replaceChildren();
     function move(n) {
       showPage(n);
+      remember();
       tools.scrollIntoView({block: "start"});
     }
     for (const n of Array.from(new Set([0, number-2, number-1, number, number+1, number+2, pages-1])).sort((a,b) => a-b)) {
@@ -881,7 +1014,7 @@ LogonDigest</div>
     }
   }
 
-  function filter() {
+  function filter(page = 0) {
     const text = normalize(query.value);
     const selected = ownerField ? ownerField.value : "";
     const byName = selected && ownerField.tagName !== "SELECT";
@@ -906,7 +1039,7 @@ LogonDigest</div>
       if (match) filtered.push(row);
     });
     if (catalog) {
-      showPage(0);
+      showPage(page >= 0 && page * pageSize < filtered.length ? page : 0);
     } else {
       document.querySelectorAll("section.changes").forEach(section => {
         const count = section.querySelectorAll("details:not(.filtered-out)").length;
@@ -923,28 +1056,81 @@ LogonDigest</div>
     matches.textContent = filtered.length ? filtered.length + " / " + rows.length :
       label("No matches", "Aucun résultat");
   }
+  // Per-entry state contains only option positions, presentation and pagination.
+  // Free text stays in the document and is never copied into browser storage.
+  function remember() {
+    const state = {
+      exportId, dark: dark.checked, view: currentView(), page: pageNumber,
+      options: selects.map(el => el.selectedIndex),
+      category: categories.findIndex(el => el.checked), text: hasText()
+    };
+    try {
+      history.replaceState({logondigest: state}, "");
+    } catch {
+      // Some local-file contexts restrict history updates. The visible controls
+      // still drive the restored list even when the previous page was lost.
+    }
+  }
+  function restore() {
+    const saved = history.state?.logondigest;
+    const state = saved && saved.exportId === exportId ? saved : null;
+    const params = new URLSearchParams(location.search);
+    const view = state?.view ?? params.get("view");
+    const radio = views.includes(view) && one("#view-" + view);
+    if (radio) radio.checked = true;
+    if (state || params.has("dark")) dark.checked = state?.dark ?? (params.get("dark") === "1");
+    updateLinks();
+    if (jump) one("#page-number").value = one("#page-number").defaultValue;
+    if (!tools) return;
+    if (state) {
+      selects.forEach((field, i) => {
+        const index = state.options[i];
+        field.selectedIndex = field.options[index] ? index : 0;
+      });
+      if (categories[state.category]) categories[state.category].checked = true;
+    }
+    // A browser can discard autocomplete=off values when rebuilding the page.
+    // In that case the result set has changed, so start at its first page.
+    filter(state && state.text === hasText() ? state.page : 0);
+  }
   let wait;
-  tools.addEventListener("input", event => {
+  function applyFilters() {
+    filter();
+    remember();
+  }
+  tools?.addEventListener("input", event => {
     if (event.target.tagName !== "INPUT") return;
     clearTimeout(wait);
-    wait = setTimeout(filter, 90);
+    wait = setTimeout(applyFilters, 90);
   });
   document.addEventListener("change", event => {
-    if (event.target.matches("select, input[type=radio]")) {
+    if (event.target.matches('#dark, input[name="view"]')) {
+      updateLinks();
+      remember();
+    } else if (tools && event.target.matches('select, input[name="filter"]')) {
       clearTimeout(wait);
-      filter();
+      applyFilters();
     }
   });
-  one("#clear").addEventListener("click", () => {
+  one("#clear")?.addEventListener("click", () => {
     clearTimeout(wait);
     tools.querySelectorAll("input, select").forEach(field => { field.value = ""; });
     if (type) type.value = "both";
     if (one("#all")) one("#all").checked = true;
-    filter();
+    applyFilters();
     query.focus();
   });
-  tools.hidden = false;
-  filter();
+  if (tools) tools.hidden = false;
+  restore();
+  reveal();
+  // On Back/Forward, form restoration may occur after pageshow. Resync on
+  // the next task for both a rebuilt document and the back/forward cache.
+  window.addEventListener("pageshow", event => {
+    if (event.persisted || history.state?.logondigest ||
+        performance.getEntriesByType("navigation")[0]?.type === "back_forward") {
+      setTimeout(restore, 0);
+    }
+  });
 })();
 </script>
 </body></html>

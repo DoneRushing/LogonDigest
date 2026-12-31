@@ -26,6 +26,39 @@
         "context": {"$ref": "#/$defs/context"},
         "ambiguous_records": {"type": "integer", "minimum": 0, "description": "Object records excluded because their identities could not be reconciled."},
         "items": {"type": "array", "items": {"$ref": "#/$defs/observation"}}
+      },
+      "if": {"required": ["context"]},
+      "then": {
+        "allOf": [
+          {
+            "if": {"properties": {"context": {"properties": {"mode": {"const": "paths"}}}}},
+            "then": {
+              "properties": {
+                "duplicates": {"const": 0},
+                "ambiguous_records": {"const": 0},
+                "items": {"items": {"properties": {"scope": {"const": "path"}}}}
+              }
+            }
+          },
+          {
+            "if": {"properties": {"context": {"properties": {"mode": {"const": "objects"}}}}},
+            "then": {"properties": {"items": {"items": {"properties": {"scope": {"const": "object"}}}}}}
+          },
+          {
+            "if": {"properties": {"context": {"properties": {"file_acls": {"const": true}}}}},
+            "then": {"properties": {"items": {"items": {"properties": {"reason": {"not": {"const": "not_requested"}}}}}}},
+            "else": {
+              "properties": {
+                "items": {
+                  "items": {
+                    "if": {"properties": {"scope": {"const": "path"}}},
+                    "then": {"properties": {"reason": {"enum": ["local_only", "not_requested"]}}}
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     }
   ],

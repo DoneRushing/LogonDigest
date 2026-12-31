@@ -4,6 +4,7 @@ The repository's [MIT license](../../LICENSE) covers the original [LogonDigest l
 
 - The [desktop](report.png), [dark mode](report-dark.png) and [mobile](report-mobile.png) views show the same [single audit](../../examples/report.html).
 - The [comparison](comparison.png) shows an initial review. The [follow-up report](../../examples/review.html) appears in [light mode](revalidation.png), [dark mode](revalidation-dark.png) and [on mobile](revalidation-mobile.png).
+- The [executive summary](executive-summary.png) and [remediation tracker](remediation-tracker.png) show the same follow-up with aggregate results and decision history respectively.
 - The [search](search.png) and [page navigation](page-jump.png) examples use separate datasets of 10,001 and 100,000 resources.
 
 [BloodHound CE screenshot](bloodhound.png) shows the official [BloodHound CE v9.11.2 frontend](https://github.com/SpecterOps/BloodHound/tree/v9.11.2/cmd/ui), © Specter Ops, Inc. The frontend is distributed under the [Apache License 2.0](LICENSE-BloodHound.txt). BloodHound and SpecterOps names and marks belong to their owners. No affiliation or endorsement is implied.

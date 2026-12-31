@@ -11,13 +11,35 @@
   };
   const normalize = text => text.normalize("NFC").trim().toLowerCase();
   const exportId = document.body.dataset.export;
+  const dark = one("#dark");
+  const views = ["summary", "technical", "tracker"];
+  const currentView = () => views.find(key => one("#view-" + key)?.checked) || "technical";
+  // Only presentation preferences cross file boundaries. Keep row anchors intact.
+  let preferences = "";
+  function localLink(href) {
+    const [path, anchor] = href.split("#");
+    const file = path.split("?")[0];
+    if (!exportId || !file.endsWith("-" + exportId + ".html")) return href;
+    return file + preferences + (anchor ? "#" + anchor : "");
+  }
+  function updateLinks() {
+    if (!exportId) return;
+    const params = new URLSearchParams();
+    const view = currentView();
+    if (view !== "technical") params.set("view", view);
+    if (dark.checked) params.set("dark", "1");
+    preferences = params.toString() ? "?" + params : "";
+    document.querySelectorAll('a[href]:not([href^="#"])').forEach(link => {
+      link.setAttribute("href", localLink(link.getAttribute("href")));
+    });
+  }
   const jump = one(".jump");
   if (jump) {
     const input = one("#page-number");
     const go = () => {
       if (!input.reportValidity()) return;
       const number = Number(jump.dataset.start) + input.valueAsNumber - 1;
-      location.assign("page-" + String(number).padStart(5, "0") + "-" + exportId + ".html");
+      location.assign(localLink("page-" + String(number).padStart(5, "0") + "-" + exportId + ".html"));
     };
     jump.hidden = false;
     jump.querySelector("button").addEventListener("click", go);
@@ -32,7 +54,6 @@
     }
   }
   window.addEventListener("hashchange", reveal);
-  reveal();
 
   document.querySelectorAll("button.copy").forEach(button => { button.hidden = false; });
   document.addEventListener("click", async event => {
@@ -52,7 +73,6 @@
   });
 
   const tools = one("#tools");
-  if (!tools) return;
   const catalog = one("#catalog");
   const owner = one("#owner");
   const status = one("#status");
@@ -78,7 +98,7 @@
     }
     return index.rows;
   }
-  const rows = catalog ? readCatalog(catalog) :
+  const rows = !tools ? [] : catalog ? readCatalog(catalog) :
     Array.from(document.querySelectorAll("details[data-row]"), el => {
       const data = el.dataset;
       return [data.row, el.querySelector("strong").textContent,
@@ -104,10 +124,15 @@
     }
   }
   const ownerField = one("#owner");
+  const selects = [ownerField, status, due, type].filter(el => el?.tagName === "SELECT");
+  const categories = Array.from(document.querySelectorAll('input[name="filter"]'));
+  const hasText = () => Boolean(query?.value || (ownerField?.tagName === "INPUT" && ownerField.value));
   const searchable = rows.map(r => normalize([r[0], r[1], r[2], r[4], statuses.get(r[5]), deadlines.get(r[6]), r[7]].join(" ")));
   const menu = new Map(Array.from(document.querySelectorAll(".menu a"), a => [a.hash, a]));
   let filtered = [];
+  let pageNumber = 0;
   function showPage(number) {
+    pageNumber = number;
     const first = number * pageSize;
     const pages = Math.ceil(filtered.length / pageSize);
     const fragment = document.createDocumentFragment();
@@ -115,7 +140,7 @@
       const link = create("a", "");
       // Only generated local filenames from this export can be destinations.
       if (!/^page-[0-9]+-[a-f0-9]{32}\.html$/.test(file) || !file.endsWith("-" + exportId + ".html")) continue;
-      link.href = file + "#row-" + encodeURIComponent(id);
+      link.href = localLink(file + "#row-" + encodeURIComponent(id));
       const summary = create("span", "");
       summary.append(create("strong", name), create("small", evidence), create("code", id));
       link.append(summary);
@@ -132,6 +157,7 @@
     more.replaceChildren();
     function move(n) {
       showPage(n);
+      remember();
       tools.scrollIntoView({block: "start"});
     }
     for (const n of Array.from(new Set([0, number-2, number-1, number, number+1, number+2, pages-1])).sort((a,b) => a-b)) {
@@ -153,7 +179,7 @@
     }
   }
 
-  function filter() {
+  function filter(page = 0) {
     const text = normalize(query.value);
     const selected = ownerField ? ownerField.value : "";
     const byName = selected && ownerField.tagName !== "SELECT";
@@ -178,7 +204,7 @@
       if (match) filtered.push(row);
     });
     if (catalog) {
-      showPage(0);
+      showPage(page >= 0 && page * pageSize < filtered.length ? page : 0);
     } else {
       document.querySelectorAll("section.changes").forEach(section => {
         const count = section.querySelectorAll("details:not(.filtered-out)").length;
@@ -195,26 +221,79 @@
     matches.textContent = filtered.length ? filtered.length + " / " + rows.length :
       label("No matches", "Aucun résultat");
   }
+  // Per-entry state contains only option positions, presentation and pagination.
+  // Free text stays in the document and is never copied into browser storage.
+  function remember() {
+    const state = {
+      exportId, dark: dark.checked, view: currentView(), page: pageNumber,
+      options: selects.map(el => el.selectedIndex),
+      category: categories.findIndex(el => el.checked), text: hasText()
+    };
+    try {
+      history.replaceState({logondigest: state}, "");
+    } catch {
+      // Some local-file contexts restrict history updates. The visible controls
+      // still drive the restored list even when the previous page was lost.
+    }
+  }
+  function restore() {
+    const saved = history.state?.logondigest;
+    const state = saved && saved.exportId === exportId ? saved : null;
+    const params = new URLSearchParams(location.search);
+    const view = state?.view ?? params.get("view");
+    const radio = views.includes(view) && one("#view-" + view);
+    if (radio) radio.checked = true;
+    if (state || params.has("dark")) dark.checked = state?.dark ?? (params.get("dark") === "1");
+    updateLinks();
+    if (jump) one("#page-number").value = one("#page-number").defaultValue;
+    if (!tools) return;
+    if (state) {
+      selects.forEach((field, i) => {
+        const index = state.options[i];
+        field.selectedIndex = field.options[index] ? index : 0;
+      });
+      if (categories[state.category]) categories[state.category].checked = true;
+    }
+    // A browser can discard autocomplete=off values when rebuilding the page.
+    // In that case the result set has changed, so start at its first page.
+    filter(state && state.text === hasText() ? state.page : 0);
+  }
   let wait;
-  tools.addEventListener("input", event => {
+  function applyFilters() {
+    filter();
+    remember();
+  }
+  tools?.addEventListener("input", event => {
     if (event.target.tagName !== "INPUT") return;
     clearTimeout(wait);
-    wait = setTimeout(filter, 90);
+    wait = setTimeout(applyFilters, 90);
   });
   document.addEventListener("change", event => {
-    if (event.target.matches("select, input[type=radio]")) {
+    if (event.target.matches('#dark, input[name="view"]')) {
+      updateLinks();
+      remember();
+    } else if (tools && event.target.matches('select, input[name="filter"]')) {
       clearTimeout(wait);
-      filter();
+      applyFilters();
     }
   });
-  one("#clear").addEventListener("click", () => {
+  one("#clear")?.addEventListener("click", () => {
     clearTimeout(wait);
     tools.querySelectorAll("input, select").forEach(field => { field.value = ""; });
     if (type) type.value = "both";
     if (one("#all")) one("#all").checked = true;
-    filter();
+    applyFilters();
     query.focus();
   });
-  tools.hidden = false;
-  filter();
+  if (tools) tools.hidden = false;
+  restore();
+  reveal();
+  // On Back/Forward, form restoration may occur after pageshow. Resync on
+  // the next task for both a rebuilt document and the back/forward cache.
+  window.addEventListener("pageshow", event => {
+    if (event.persisted || history.state?.logondigest ||
+        performance.getEntriesByType("navigation")[0]?.type === "back_forward") {
+      setTimeout(restore, 0);
+    }
+  });
 })();

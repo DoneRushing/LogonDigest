@@ -7,9 +7,9 @@ from html import escape
 from pathlib import Path
 
 from ..comparison.changes import Change, Comparison, Kind
-from ..comparison.tracking import Decision, Due, Status, Tracking
+from ..comparison.tracking import Decision, Tracking
 from ..models import Reason
-from . import controls
+from . import controls, views
 from .files import write_text
 from .folio import document, totals
 from .html import _icon
@@ -22,6 +22,7 @@ LABELS = {
     Kind.SCOPE: ("Scope to review", "Périmètre à vérifier"),
     Kind.NEW: ("New resource", "Nouvelle ressource"),
     Kind.CHANGED: ("Evidence changed", "Constat modifié"),
+    Kind.PERSISTENT_UNKNOWN: ("Still indeterminate", "Toujours indéterminé"),
     Kind.UNCHANGED: ("Unchanged", "Aucun changement"),
 }
 STEPS = {
@@ -45,6 +46,10 @@ STEPS = {
         "Review the new observation with the owner.",
         "Vérifiez le nouveau constat avec le responsable.",
     ),
+    Kind.PERSISTENT_UNKNOWN: (
+        "Neither audit could assess this permission. Obtain new evidence before closing the review.",
+        "Les deux contrôles restent indéterminés. Obtenez de nouvelles preuves avant de clôturer le suivi.",
+    ),
     Kind.UNCHANGED: (
         "The same finding was recorded. The underlying ACL may still have changed.",
         "Le constat est identique. L’ACL sous-jacente peut avoir changé.",
@@ -64,36 +69,14 @@ def _row(
     fr = bool(locale)
     uid = escape(change.resource_id)
     info = f"<div><dt>ID</dt><dd>{controls.copy_id(change.resource_id, fr)}</dd></div>"
-    badge = ""
-    attrs = ""
-    attention = ""
+    badge = '<span class="decision"></span>'
+    assignment = attrs = history = ""
     if decision:
-        due = decision.due(today)
-        attrs = (
-            f' data-owner="{escape(decision.owner)}" data-status="{decision.status.value}"'
-            f' data-due="{due.value}" data-date="{decision.next_review}"'
-        )
-        badge = controls.STATUSES[decision.status][locale]
-        fields = [
-            ("Responsable" if fr else "Owner", decision.owner),
-            ("Prochaine revue" if fr else "Next review", decision.next_review),
-            ("Justification", decision.justification),
-        ]
-        if decision.previous_status:
-            fields.append(
-                (
-                    "Décision précédente" if fr else "Previous decision",
-                    controls.STATUSES[decision.previous_status][locale],
-                )
-            )
-        if due in (Due.OVERDUE, Due.TODAY):
-            badge += f"<small>{controls.DEADLINES[due][locale]}</small>"
-        if decision.status is Status.REVALIDATE or due is Due.OVERDUE:
-            attention = " attention"
-        info += "".join(
-            f'<div><dt>{label}</dt><dd dir="auto">{escape(value) or "—"}</dd></div>'
-            for label, value in fields
-        )
+        attrs = views.row_attributes(decision, today)
+        assignment = views.assignment(decision, fr)
+        badge = views.badge(decision, today, fr)
+        info += views.fields(decision, fr)
+        history = views.history(decision, fr)
     scope = change.scope.value
     earlier = "Avant" if fr else "Before"
     later = "Après" if fr else "After"
@@ -104,8 +87,8 @@ def _row(
 <span class="before"><small>{earlier}</small>{_finding(change.before, locale)}</span>
 <span class="direction" aria-hidden="true">→</span>
 <span class="after"><small>{later}</small>{_finding(change.after, locale)}</span>
-<span class="decision{attention}">{badge}</span>{_icon("chevron")}
-</summary><dl class="record">{info}</dl></details>"""
+{assignment}{badge}{_icon("chevron")}
+</summary><dl class="record">{info}</dl>{history}</details>"""
 
 
 def write_comparison(
@@ -125,10 +108,11 @@ def write_comparison(
         grouped[item.kind.value].append(item)
     counts = result.counts
     scope = counts[Kind.NEW] + counts[Kind.SCOPE]
-    changed = len(result.items) - scope - counts[Kind.UNCHANGED]
+    changed = len(result.items) - scope - counts[Kind.UNCHANGED] - counts[Kind.PERSISTENT_UNKNOWN]
     overlap = result.overlap.replace(".", ",").replace("%", " %") if fr else result.overlap
     shared = "Recouvrement" if fr else "Overlap"
     notes = [result.scope_note(fr)]
+    review = views.Review(tracking, today, result) if tracking else None
     metrics = totals(
         [
             ("Ressources" if fr else "Resources", str(len(result.items))),
@@ -142,6 +126,13 @@ def write_comparison(
         "Les ressources sont rapprochées par identifiant stable. Ouvrez une ligne pour voir son identifiant."
         if fr
         else "Resources are matched by stable ID. Open a row to see its identifier."
+    )
+    joint = "Évaluables aux deux dates" if fr else "Assessed in both"
+    rate = views.percent(result.joint_coverage, fr)
+    timeline.append(
+        f"{joint} · {rate} ({result.jointly_assessed}/{result.common})"
+        if result.common
+        else f"{joint} · {rate}"
     )
     if tracking:
         subtitle = (
@@ -162,6 +153,10 @@ def write_comparison(
         if fr
         else "Overlap is the share of distinct resources found in both audits. Scope differences count those seen only once. An ACL change alone cannot confirm a fix. Verify effective access separately."
     )
+
+    panels = views.panels(result.after_counts, fr, pair=result, review=review)
+    panels += views.provenance(result.before_context, fr, "Avant" if fr else "Before")
+    panels += views.provenance(result.after_context, fr, "Après" if fr else "After")
 
     def section(group: Group, rows: Sequence[Change], expand: bool) -> str:
         step = STEPS[Kind(group.code)][locale]
@@ -218,6 +213,7 @@ def write_comparison(
             nav,
             lang,
             result.synthetic,
+            panels=panels,
             title="Comparaison des audits" if fr else "Audit comparison",
             filter_title="Évolutions" if fr else "Changes",
             subtitle=subtitle,

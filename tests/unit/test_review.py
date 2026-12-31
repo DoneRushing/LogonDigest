@@ -86,8 +86,17 @@ def test_returning_permission_stays_flagged_until_a_manual_decision(tmp_path, ca
     assert '<span class="decision attention">' in page
     pending = load_tracking(saved)
     assert source.read_text() == register.to_json()
+    history = pending.items[UID].history
+    assert [(event.action, event.on) for event in history] == [
+        ("baseline", ""),
+        ("needs_review", TODAY.isoformat()),
+    ]
+    assert history[0].status is closed
+    assert history[-1].previous_status is closed
+    assert history[-1].status is Status.REVALIDATE
     assert pending.items[UID] == replace(
         register.items[UID],
+        history=history,
         previous_status=closed,
         status=Status.REVALIDATE,
         compared_from=Reason.NO_MATCH.value,
@@ -135,6 +144,8 @@ def test_unreadable_or_removed_is_not_a_resolution():
 def test_migrate_a_legacy_closed_decision_without_overwriting_its_source(tmp_path):
     old = json.loads(reviewed().to_json())
     old["format"] = LEGACY
+    for field in ("before_id", "after_id", "context"):
+        del old[field]
     path = tmp_path / "old.json"
     path.write_text(json.dumps(old))
     with pytest.raises(InvalidReport, match="legacy"):
@@ -268,6 +279,11 @@ def test_scope_and_source_can_change_despite_complete_id_overlap(fr):
     assert "2026-12-30" in pair.scope_summary(fr)[1]
     result = json.loads(pair.to_json())
     assert result["context"] == {"before": a.as_dict(), "after": b.as_dict()}
-    assert compare(first, first).scope_note(fr) == ""
-    assert compare(first, demo()).scope_note(fr)
-    assert compare(demo(), second).scope_note(fr)
+    repeated = compare(first, first)
+    assert repeated.jointly_assessed == 9
+    assert ("indéterminées" if fr else "sufficient evidence") in repeated.scope_note(fr)
+    known = replace(first, items=first.items[:1])
+    assert compare(known, known).scope_note(fr) == ""
+    missing = "Contexte de collecte manquant" if fr else "Collection context is missing"
+    assert missing in compare(first, demo()).scope_note(fr)
+    assert missing in compare(demo(), second).scope_note(fr)

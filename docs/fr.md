@@ -17,7 +17,13 @@ pipx install .
 logondigest demo --lang fr --html report-fr.html --json audit-demo.json --after-json audit-apres.json
 ```
 
-Dans `report-fr.html`, les compteurs des filtres suivent le type de ressource sélectionné. La couverture reste celle du rapport complet. Les filtres modifient uniquement l’affichage à l’écran. **L’impression inclut toutes les observations**, même celles que tu as masquées.
+Le rapport propose trois vues hors ligne.
+
+- **Synthèse de direction** affiche la couverture, les tendances entre deux audits et les échéances du registre. Les filtres ne changent pas les totaux.
+- **Revue technique** s’ouvre par défaut. Chaque ligne explique le constat et la vérification à effectuer. Sur un rapport d’une seule page, l’impression de cette vue inclut même les observations filtrées.
+- **Suivi des corrections** affiche le responsable, le statut, la justification, l’historique et la prochaine revue. Les décisions se modifient avec `track`. Pour démarrer sur un seul audit, utilise `logondigest report audit-demo.json --save-tracking initial.json`, puis joins le registre au rapport avec `--tracking initial.json`.
+
+**Garde le fichier HTML privé.** Il contient les anciennes justifications même quand la synthèse est affichée. Pour communiquer les chiffres, imprime la synthèse et vérifie le document obtenu avant de le transmettre.
 
 Pour relire un rapport, utilise `logondigest report audit-demo.json --lang fr --html report-relecture.html`. Les noms des ressources importées restent ceux du JSON. Choisis un nouveau nom à chaque export. Les fichiers existants restent intacts.
 
@@ -37,15 +43,15 @@ logondigest compare audit-demo.json audit-apres.json --lang fr \
   --tracking tracking-revu.json --html comparison-suivi.html
 ```
 
-Dans le second audit, le dossier du studio n’a plus d’autorisation correspondante. La correction reste à confirmer. L’ACL du service d’impression est devenue illisible, sa vérification est impossible. L’équipe de rédaction a disparu, ce qui demande de vérifier le périmètre. Huit constats restent identiques. Une disparition ne clôture jamais le suivi.
+Dans le second audit, le dossier du studio n’a plus d’autorisation correspondante. La correction reste à confirmer. L’ACL du service d’impression est devenue illisible, sa vérification est impossible. L’équipe de rédaction a disparu, ce qui demande de vérifier le périmètre. Six constats évaluables restent identiques et deux ressources restent indéterminées. Une disparition ne clôture jamais le suivi.
 
-Le recouvrement correspond aux 11 ressources communes sur les 13 ressources distinctes, soit 84,6 %. Un avertissement signale un recouvrement nul, une différence de sources ou de paramètres, ou des dates inversées. Les identités ambiguës sont comptées séparément des doublons et exclues de la couverture.
+Le recouvrement correspond aux 11 ressources communes sur les 13 ressources distinctes, soit 84,6 %. Seules 7 de ces 11 ressources étaient évaluables aux deux dates, soit 63,6 %. Si 100 ACL restent illisibles sur les deux audits, le recouvrement vaut 100 %, la couverture commune vaut 0 % et les 100 constats restent indéterminés. Un avertissement signale un recouvrement nul, une différence de sources ou de paramètres, ou des dates inversées. Les identités ambiguës sont comptées séparément des doublons et exclues de la couverture.
 
 Une décision clôturée dont le constat change passe **À revalider**. Dans la [démo de suivi en anglais](../examples/review.html), sélectionne **Needs review** et **Overdue**, puis déplie **Studio shared folder**. La décision précédente, le responsable, la justification et l’échéance restent visibles.
 
-Utilise `--tracking ancien.json --save-tracking suivant.json` pour conserver l’alerte au prochain audit. Seul un statut explicite via `track --status` permet de la lever. Les anciens registres v1 restent lisibles. Les nouvelles copies sont au format v2.
+Utilise `--tracking ancien.json --save-tracking suivant.json` pour conserver l’alerte au prochain audit. Seul un statut explicite via `track --status` permet de la lever. Une permission qui réapparaît puis disparaît dans une nouvelle paire datée demande une nouvelle validation. Rejouer exactement la paire déjà examinée conserve la décision. Les alertes hors périmètre comptent séparément les décisions à revalider et les retards, sans afficher de note privée.
 
-Les filtres par responsable, statut et échéance fonctionnent sur la comparaison avec suivi. Le rapport affiche les retards à la date locale d’export ou à celle fixée par `--as-of 2026-12-31`. Régénère le rapport pour actualiser les alertes. Aucun message n’est envoyé.
+Les filtres par responsable, statut et échéance fonctionnent sur les rapports avec suivi. Le rapport affiche les retards à la date locale d’export ou à celle fixée par `--as-of 2026-12-31`. Régénère le rapport pour actualiser les alertes. Aucun message n’est envoyé.
 
 La comparaison exige deux audits v2 complets provenant du même espace d’identifiants. Le rapport reste lisible pour un audit v1, dont la complétude est inconnue. Un audit marqué partiel reste consultable avec un avertissement et un code de sortie 1. Consulte le [guide du suivi](comparison.md) pour les limites et la reprise des décisions.
 
@@ -59,7 +65,13 @@ La comparaison exige deux audits v2 complets provenant du même espace d’ident
 
 Dans la démo, 9 observations sur 12 sont évaluables. Les 3 autres restent dans le dénominateur, ce qui donne **75 % de couverture**. Le rapport ne mesure ni le niveau de sécurité de l’annuaire ni le nombre de vulnérabilités.
 
-## Ce qui change avec la version 0.2.0
+## Passer à la version 0.3.0
+
+- La version 0.2.0 refusait les audits avec `context` ou `ambiguous_records`. Mets à jour le lecteur sans retirer ces champs. Les rapports indiquent la date, la source pseudonymisée et les paramètres quand ils sont disponibles.
+- Le lecteur ouvre les registres v1 à v3 et écrit en v3. Les sources et réglages doivent correspondre et les dates être cohérentes. Si un ancien registre réel est sans provenance vérifiable, conserve-le à part, initialise un nouveau registre à partir d’un audit complet avec contexte et réexamine les décisions. La comparaison sans suivi reste possible.
+- Le JSON de comparaison passe en `logondigest.comparison/2`. Il indique la couverture commune et les identifiants des deux relevés. Les décisions et leur historique restent à part.
+
+## Collecte et export depuis la version 0.2.0
 
 - Le paquet pipx contient les commandes de rapport hors ligne. Les intégrations réseau restent dans le dépôt source.
 - L’option `--audit` seule produit un JSON de synthèse avec des identifiants stables. La clé privée locale doit être conservée pour les audits suivants. Un graphe détaillé en parallèle demande `--out`. Les fichiers de suivi et les exports restent sensibles.

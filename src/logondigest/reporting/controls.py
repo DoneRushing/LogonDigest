@@ -32,6 +32,7 @@ SearchRow = tuple[str, ...]
 def assets() -> tuple[str, str, str]:
     package = files("logondigest.reporting")
     style = package.joinpath("controls.css").read_text(encoding="utf-8")
+    style += package.joinpath("views.css").read_text(encoding="utf-8")
     script = package.joinpath("controls.js").read_text(encoding="utf-8")
     # Only the shipped program can execute. No report data is interpolated into it.
     digest = base64.b64encode(hashlib.sha256(script.encode("utf-8")).digest()).decode("ascii")

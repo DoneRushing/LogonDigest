@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ..comparison import summarize
 from ..models import Collection, Observation, Reason, Report, Subject
-from . import controls
+from . import controls, views
 from .files import write_text
 from .folio import document, totals
 from .html import _icon, _row, render, row_id
@@ -17,9 +17,11 @@ from .pages import INLINE_LIMIT, PAGE_SIZE, Navigation, publish
 Indexed = tuple[int, Observation]
 
 
-def write_html(path: Path, report: Report, lang: str = "en") -> None:
+def write_html(
+    path: Path, report: Report, lang: str = "en", review: views.Review | None = None
+) -> None:
     if len(report.items) <= INLINE_LIMIT:
-        write_text(path, render(report, lang))
+        write_text(path, render(report, lang, review))
         return
     fr = lang == "fr"
     locale = int(fr)
@@ -28,6 +30,7 @@ def write_html(path: Path, report: Report, lang: str = "en") -> None:
     for i, item in enumerate(report.items, 1):
         rows[item.reason.value].append((i, item))
     counts = summarize(report)
+    panels = views.single_panels(report, counts, fr, review)
     measures = [
         (t["items"], str(counts.total)),
         (
@@ -63,17 +66,28 @@ def write_html(path: Path, report: Report, lang: str = "en") -> None:
         for group in nav.groups:
             for index, (number, item) in enumerate(rows[group.code]):
                 evidence = " · ".join((t[item.scope.value], group.label, t[item.confidence.value]))
-                yield (
+                entry = (
                     row_id(item, number),
                     item.label,
                     evidence,
                     nav.link(group, index // PAGE_SIZE + 1),
                 )
+                if review:
+                    decision = review.get(entry[0])
+                    yield (
+                        *entry,
+                        decision.owner,
+                        decision.status.value,
+                        decision.due(review.today).value,
+                        decision.next_review,
+                    )
+                else:
+                    yield entry
 
     def screen(nav: Navigation, selected: Sequence[Indexed]) -> str:
         if nav.search:
             subtitle = ""
-            content = controls.search_index(nav, catalog(nav), fr, False)
+            content = controls.search_index(nav, catalog(nav), fr, review is not None)
         elif nav.active:
             subtitle = (
                 "Couverture du rapport complet. Résultats filtrés par motif."
@@ -83,7 +97,9 @@ def write_html(path: Path, report: Report, lang: str = "en") -> None:
             content = f'<a class="return-home" href="{nav.home}">← {all_label}</a>'
             content += f'<section class="ledger" style="--digits:{len(str(counts.total))}" aria-label="{t["items"]}">'
             content += f'<div class="grid columns" aria-hidden="true">{columns}</div>'
-            content += "".join(_row(item, i, locale, expanded=False) for i, item in selected)
+            content += "".join(
+                _row(item, i, locale, expanded=False, review=review) for i, item in selected
+            )
             content += "</section>"
         else:
             subtitle = (
@@ -105,6 +121,7 @@ def write_html(path: Path, report: Report, lang: str = "en") -> None:
             nav,
             lang,
             report.synthetic,
+            panels=panels,
             title=t["title"],
             subtitle=subtitle,
             filter_title=filter_title,

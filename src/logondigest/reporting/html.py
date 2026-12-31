@@ -6,7 +6,7 @@ from importlib.resources import files
 from .. import __version__
 from ..comparison import Counts, summarize
 from ..models import Collection, Confidence, Observation, Report, Subject
-from . import controls
+from . import controls, views
 from .labels import GUIDANCE, MESSAGES
 
 # Keep the three verdicts in the same order in the filters and reading guide.
@@ -23,7 +23,14 @@ def row_id(item: Observation, number: int) -> str:
     return item.resource_id or f"legacy-{number:05d}"
 
 
-def _row(item: Observation, number: int, locale: int, *, expanded: bool) -> str:
+def _row(
+    item: Observation,
+    number: int,
+    locale: int,
+    *,
+    expanded: bool,
+    review: views.Review | None = None,
+) -> str:
     evidence, action = GUIDANCE[item.reason][locale]
     confidence = item.confidence.value
     scope = item.scope.value
@@ -32,16 +39,25 @@ def _row(item: Observation, number: int, locale: int, *, expanded: bool) -> str:
     if not item.resource_id:
         note = "Référence locale à ce rapport" if locale else "Local reference for this report only"
         reference += f"<small>{note}</small>"
-    return f"""<details class="{confidence} {scope}" id="row-{escape(uid)}" data-row="{escape(uid)}"{" open" if expanded else ""}>
+    attrs = summary = record = ""
+    if review:
+        fr = bool(locale)
+        decision = review.get(uid)
+        attrs = views.row_attributes(decision, review.today)
+        summary = views.assignment(decision, fr) + views.badge(decision, review.today, fr)
+        record = f'<dl class="single-record">{views.fields(decision, fr)}</dl>' + views.history(
+            decision, fr
+        )
+    return f"""<details class="{confidence} {scope}" id="row-{escape(uid)}" data-row="{escape(uid)}"{attrs}{" open" if expanded else ""}>
     <summary class="grid">
       <span class="index">{number:02d}</span>
       <strong dir="auto">{escape(item.label)}</strong>
       <span class="scope">{_icon(scope)}{MESSAGES[scope][locale]}</span>
       <span class="finding">{evidence}</span>
       <span class="status">{_icon(confidence)}{MESSAGES[confidence][locale]}</span>
-      {_icon("chevron")}
+      {summary}{_icon("chevron")}
     </summary>
-    <div class="action">{_icon("return")}<b>{MESSAGES["next"][locale]}</b> {action}{reference}</div>
+    <div class="action">{_icon("return")}<b>{MESSAGES["next"][locale]}</b> {action}{reference}</div>{record}
   </details>"""
 
 
@@ -102,7 +118,7 @@ def _filters(totals: dict[str, Counts], text: dict[str, str]) -> tuple[str, str]
     return "".join(inputs), "".join(tabs)
 
 
-def render(report: Report, lang: str = "en") -> str:
+def render(report: Report, lang: str = "en", review: views.Review | None = None) -> str:
     locale = {"en": 0, "fr": 1}[lang]
     text = {key: pair[locale] for key, pair in MESSAGES.items()}
     assets = files("logondigest.reporting")
@@ -111,13 +127,14 @@ def render(report: Report, lang: str = "en") -> str:
     mark = assets.joinpath("logo.svg").read_text(encoding="utf-8")
     icons = assets.joinpath("icons.svg").read_text(encoding="utf-8")
     counts = summarize(report)
+    panels = views.single_panels(report, counts, lang == "fr", review)
     subtotals = {scope.value: summarize(report, scope) for scope in Subject}
     measures = "".join(
         _measure(text[key + "s"], value, text["unavailable"]) for key, value in subtotals.items()
     )
     inputs, filters = _filters({"both": counts, **subtotals}, text)
     rows = "".join(
-        _row(item, i, locale, expanded=report.synthetic and i == 1)
+        _row(item, i, locale, expanded=report.synthetic and i == 1, review=review)
         for i, item in enumerate(report.items, 1)
     )
     guide = "".join(
@@ -173,6 +190,7 @@ def render(report: Report, lang: str = "en") -> str:
       </div>
     </aside>
     <article>
+      {panels}
       <div class="intro">
         <div>
           <h1>{text["title"]}</h1>
@@ -188,7 +206,7 @@ def render(report: Report, lang: str = "en") -> str:
           {_icon("chevron")}
         </label>
       </div>
-      {notice}{controls.filters(lang == "fr", False)}
+      {notice}{controls.filters(lang == "fr", review is not None)}
       <section id="results" class="ledger" aria-label="{text["items"]}" style="--digits:{len(str(counts.total))}">
         <div class="grid columns" aria-hidden="true">
           <span>#</span><span>{text["subject"]}</span><span>{text["type"]}</span>

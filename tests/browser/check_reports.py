@@ -6,7 +6,7 @@ from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 from zipfile import ZipFile
 
 from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
@@ -17,11 +17,13 @@ from logondigest.demo import demo, later_demo
 from logondigest.reporting.changes import write_comparison
 from logondigest.reporting.large import write_html
 from logondigest.reporting.pages import PAGE_SIZE
+from logondigest.reporting.views import Review
 
 TODAY = date(2026, 12, 31)
 ORIGIN = "https://review.invalid/"
 OWNER = 'Studio & "Ops" <sample>'
 LAST = "Équipe </template><script>alert(1)</script>"
+NOTE = "Previously confirmed"
 
 
 def fixtures(root: Path, size: int) -> None:
@@ -30,17 +32,25 @@ def fixtures(root: Path, size: int) -> None:
     changes = compare(initial, later_demo())
     tracking = carry_forward(changes)
     uid = f"{1:032x}"
-    tracking.items[uid] = replace(
-        tracking.items[uid],
+    tracking.update(
+        uid,
         owner=OWNER,
-        status=Status.RESOLVED,
-        justification="Previously confirmed",
+        status=Status.RESOLVED.value,
+        justification=NOTE,
         next_review="2026-01-15",
+        on=date(2026, 1, 2),
     )
     regression = compare(later_demo(), initial)
     write_comparison(
-        root / "follow.html", regression, "fr", carry_forward(regression, tracking), as_of=TODAY
+        root / "follow.html",
+        regression,
+        "fr",
+        carry_forward(regression, tracking, as_of=TODAY),
+        as_of=TODAY,
     )
+    single = compare(initial, initial)
+    review = Review(carry_forward(single, tracking, as_of=TODAY), TODAY, single)
+    write_html(root / "tracked.html", initial, review=review)
 
     # All rows belong to one group. Test the final page even if it is not full.
     sample = initial.items[0]
@@ -62,6 +72,18 @@ def fixtures(root: Path, size: int) -> None:
         write_comparison(Path(work) / "large.html", changes, tracking=tracking, as_of=TODAY)
         with ZipFile(Path(work) / "large.html.zip") as archive:
             archive.extractall(root)
+
+    # A separate, low-cardinality register exercises the owner dropdown. Alternate
+    # owners so a stale, unfiltered list is visible even on page one.
+    subset = replace(initial, items=rows[:10_001])
+    comparison = compare(subset, subset)
+    register = carry_forward(comparison)
+    for i in range(1, 10_002, 2):
+        key = f"{i:032x}"
+        register.items[key] = replace(
+            register.items[key], owner=OWNER, status=Status.REVIEW, next_review="2026-12-30"
+        )
+    write_comparison(root / "navigation.html", comparison, tracking=register, as_of=TODAY)
 
 
 def inline(page: Page, base: str) -> None:
@@ -122,16 +144,128 @@ def large(page: Page, base: str, size: int) -> None:
     page.locator("#due").select_option("overdue")
     page.locator("#status").select_option("in_review")
     expect(page.locator("#matches")).to_have_text(f"1 / {size}")
+    assert "STUDIO" not in page.evaluate("JSON.stringify(history.state)")
     page.locator("#clear").click()
     last = f"{size:032x}"
     page.locator("#query").fill(last)
     expect(page.locator("#matches")).to_have_text(f"1 / {size}")
     expect(page.locator("#hits a")).to_contain_text(LAST)
+    assert last not in page.evaluate("JSON.stringify(history.state)")
     page.locator("#hits a").click()
     expect(page.locator("details[open]")).to_have_attribute("data-row", last)
     expect(page.locator("details[open] code")).to_have_text(last)
     page.locator(".return-home").click()
     expect(page).to_have_url(re.compile("/overview-"))
+
+
+def navigation(page: Page, base: str) -> None:
+    page.goto(base + "navigation.html")
+    page.locator("label[for=view-tracker]").click()
+    page.locator(".theme").click()
+    page.locator(".change-link").click()
+    page.locator("#page-number").fill("3")
+    page.locator("#page-number").press("Enter")
+    expect(page).to_have_url(re.compile("/page-00003-"))
+    expect(page.locator("#view-tracker")).to_be_checked()
+    expect(page.locator("#dark")).to_be_checked()
+    page.locator(".search-link").click()
+    page.locator("#owner").select_option(label=OWNER)
+    page.locator("#status").select_option("in_review")
+    page.locator("#due").select_option("overdue")
+    page.locator("#more input").fill("40")
+    page.locator("#more input").press("Enter")
+    first = f"{3901:032x}"
+
+    def check_results() -> None:
+        expect(page.locator("#dark")).to_be_checked()
+        expect(page.locator("#view-tracker")).to_be_checked()
+        expect(page.locator("#owner")).to_have_value("o:" + OWNER)
+        expect(page.locator("#status")).to_have_value("in_review")
+        expect(page.locator("#due")).to_have_value("overdue")
+        expect(page.locator("#matches")).to_have_text("5001 / 10001")
+        expect(page.locator("#more input")).to_have_value("40")
+        expect(page.locator("#more [aria-current]")).to_have_text("40")
+        expect(page.locator("#hits a").first).to_contain_text(first)
+        expect(page.locator("#hits a").nth(1)).to_contain_text(f"{3903:032x}")
+        assert parse_qs(urlsplit(page.url).query) == {"view": ["tracker"], "dark": ["1"]}
+        assert OWNER not in str(page.evaluate("history.state"))
+
+    check_results()
+    page.locator("label[for=view-summary]").click()
+    page.emulate_media(media="print")
+    expect(page.locator("#hits")).not_to_be_visible()
+    assert OWNER not in page.locator("body").inner_text()
+    page.emulate_media(media="screen")
+    page.locator("label[for=view-tracker]").click()
+    check_results()
+    page.locator("#hits a").first.click()
+    expect(page.locator("#view-tracker")).to_be_checked()
+    expect(page.locator("#dark")).to_be_checked()
+    expect(page.locator("details[open]")).to_have_attribute("data-row", first)
+    expect(page.locator("details[open]")).to_be_visible()
+    page.go_back()
+    check_results()
+    page.reload()
+    check_results()
+    # Playwright may disable the back/forward cache. Exercise its pageshow path
+    # explicitly, including silent form restoration with no change events.
+    page.evaluate("""() => {
+        document.querySelector('#owner').selectedIndex = 0;
+        document.querySelector('#more input').value = '1';
+        window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}));
+    }""")
+    check_results()
+    page.locator("#clear").click()
+    page.reload()
+    expect(page.locator("#matches")).to_have_text("10001 / 10001")
+    expect(page.locator("#more [aria-current]")).to_have_text("1")
+    page.locator(".theme").click()
+
+
+def views(page: Page, base: str) -> None:
+    for file in ("tracked.html", "follow.html"):
+        page.goto(base + file)
+        expect(page.locator("#view-technical")).to_be_checked()
+        expect(page.locator(".summary-view")).not_to_be_visible()
+        scope = page.locator(".type-filter select")
+        if file == "tracked.html":
+            scope.select_option("path")
+        page.locator("label[for=view-tracker]").click()
+        expect(page.locator(".tracker-view")).to_be_visible()
+        if file == "tracked.html":
+            expect(scope).to_be_visible()
+            expect(scope).to_have_value("path")
+            expect(page.locator("details:visible")).to_have_count(6)
+            scope.select_option("both")
+            expect(page.locator("details:visible")).to_have_count(12)
+        row = page.locator(f'details[data-row="{1:032x}"]')
+        if row.get_attribute("open") is None:
+            row.locator("summary").click()
+        history = row.locator(".history")
+        expect(history).to_be_visible()
+        expect(history).to_contain_text(OWNER)
+        expect(history).to_contain_text(NOTE)
+        expect(history).to_contain_text("2026-01-02")
+        expect(history).to_contain_text(TODAY.isoformat())
+        for width in (320, 768, 1366):
+            page.set_viewport_size({"width": width, "height": 864})
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        page.locator("label[for=view-summary]").click()
+        for medium in ("screen", "print"):
+            page.emulate_media(media=medium)
+            expect(page.locator(".summary-view")).to_be_visible()
+            expect(page.locator(".summary-view table")).to_be_visible()
+            expect(page.locator("details:visible")).to_have_count(0)
+            text = page.locator("body").inner_text()
+            for private in (NOTE, OWNER, "Studio shared folder", f"{1:032x}"):
+                assert private not in text, (file, medium)
+        page.emulate_media(media="screen")
+        page.locator("label[for=view-technical]").click()
+        expect(row).to_be_visible()
+    page.goto(base + "review.html")
+    page.locator("label[for=view-tracker]").click()
+    expect(page.locator(".tracker-view")).to_contain_text("No tracking file attached")
+    page.locator("label[for=view-technical]").click()
 
 
 def exercise(browser: Browser, root: Path, size: int, direct: bool, js: bool) -> None:
@@ -171,17 +305,25 @@ def exercise(browser: Browser, root: Path, size: int, direct: bool, js: bool) ->
             {value:{writeText: async value => {window.copied=value;}}});""")
         inline(page, base)
         large(page, base, size)
+        navigation(page, base)
     else:
         page.goto(base + "large.html")
         page.locator(".search-link").click()
         expect(page.locator("#query")).not_to_be_visible()
-        page.locator(".all-pages a").last.click()
-        page.locator("summary").last.click()
+        # A partial document already has a "last" link or row while Chromium
+        # is still parsing. Wait for the advertised final page and resource.
+        links = page.locator(".all-pages a")
+        expect(links).to_have_count((size + PAGE_SIZE - 1) // PAGE_SIZE)
+        links.last.click()
+        last = page.locator("details").last
+        expect(last).to_have_attribute("data-row", f"{size:032x}")
+        last.locator("summary").click()
         expect(page.locator("details[open] code")).to_have_text(f"{size:032x}")
         page.goto(base + "review.html")
         page.locator("label[for=potential]").click()
         expect(page.locator("details:visible")).to_have_count(3)
 
+    views(page, base)
     page.locator(".theme").click()
     for width in (320, 390, 768, 1025, 1366):
         page.set_viewport_size({"width": width, "height": 864})

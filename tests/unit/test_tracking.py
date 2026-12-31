@@ -49,6 +49,8 @@ def test_tracking_cli_preserves_history_and_never_resolves_by_itself(tmp_path, c
         "The allow entry is gone. Check effective access with the folder owner.",
         "--next-review",
         "2027-01-15",
+        "--as-of",
+        "2026-12-31",
     ]
     assert main([*args, "--out", second]) == 0
     assert main([*args, "--out", first]) == 1
@@ -72,7 +74,10 @@ def test_tracking_cli_preserves_history_and_never_resolves_by_itself(tmp_path, c
     fourth = tmp_path / "fourth"
     assert main(["track", third, "--id", UID, "--status", "resolved", "--out", str(fourth)]) == 0
     current = load_tracking(fourth).items[UID]
-    assert current == replace(load_tracking(Path(second)).items[UID], status=Status.RESOLVED)
+    old = load_tracking(Path(second)).items[UID]
+    assert current == replace(old, status=Status.RESOLVED, history=current.history)
+    assert current.history[:-1] == old.history
+    assert current.history[-1].status is Status.RESOLVED
     fifth = tmp_path / "fifth"
     assert main(["track", str(fourth), "--id", UID, "--next-review", "", "--out", str(fifth)]) == 0
     assert load_tracking(fifth).items[UID].next_review == ""
@@ -159,7 +164,9 @@ def test_malformed_tracking(tmp_path, register, rows):
 def test_tracking_source_type_and_limits(register, tmp_path, monkeypatch):
     empty = replace(demo(), items=())
     same = compare(demo(), demo())
-    assert carry_forward(compare(empty, empty), register) == register
+    outside = carry_forward(compare(empty, empty), register)
+    assert outside.items == register.items
+    assert outside.after_id != register.after_id
     for other in (replace(register, identity_space="e" * 32), replace(register, synthetic=False)):
         with pytest.raises(InvalidReport):
             carry_forward(same, other)

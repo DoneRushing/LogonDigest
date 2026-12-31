@@ -1,6 +1,8 @@
-"""Report-wide coverage, independent of filters or pagination."""
+"""Report-wide coverage and stable references, independent of filters or pagination."""
 
-from dataclasses import dataclass
+import hashlib
+import json
+from dataclasses import dataclass, replace
 
 from ..models import Confidence, Report, Subject
 
@@ -22,6 +24,29 @@ class Counts:
     @property
     def coverage(self) -> str:
         return percentage(self.assessed, self.total)
+
+    def as_dict(self) -> dict[str, int]:
+        return {
+            "total": self.total,
+            "assessed": self.assessed,
+            "confirmed": self.confirmed,
+            "potential": self.potential,
+            "indeterminate": self.indeterminate,
+        }
+
+
+def snapshot_id(report: Report) -> str:
+    """Content reference for a parsed snapshot, independent of row and JSON key order.
+
+    Dates, settings and all other available evidence participate in the reference.
+    Identical observations and metadata cannot distinguish two separate collections.
+    """
+    ordered = sorted(
+        report.items, key=lambda row: (row.resource_id or "", row.scope.value, row.label)
+    )
+    canonical = replace(report, items=tuple(ordered)).as_dict()
+    text = json.dumps(canonical, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:32]
 
 
 def percentage(numerator: int, denominator: int) -> str:

@@ -6,7 +6,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from logondigest import validation
-from logondigest.comparison import Counts
+from logondigest.comparison import Counts, snapshot_id
 from logondigest.demo import demo
 from logondigest.exceptions import InvalidReport
 from logondigest.models import AuditContext, Collection, Observation, Reason, Report, Subject
@@ -160,6 +160,62 @@ def test_legacy_warning_and_distinct_resource_limit(tmp_path, capsys):
 CONTEXT = AuditContext("2026-12-31", "e" * 32, "all", True, False)
 
 
+def test_pre_context_audits_still_load(schema, tmp_path):
+    # Keep wire examples independent of the current encoder and its defaults.
+    row = {"scope": "path", "label": "Studio profile", "reason": "unreadable"}
+    legacy = {
+        "format": "logondigest.audit/1",
+        "synthetic": True,
+        "items": [{**row, "permission": "unknown", "confidence": "indeterminate"}],
+    }
+    previous = {
+        "format": "logondigest.audit/2",
+        "synthetic": True,
+        "identity_space": "a" * 32,
+        "collection": "complete",
+        "duplicates": 0,
+        "items": [{**row, "id": "b" * 32}],
+    }
+    # A change in the canonical encoding would invalidate saved snapshot references.
+    for data, reference in (
+        (legacy, "c536cc3c505b23826769401a2c8360f9"),
+        (previous, "fe3c83d5e39a5a53c7c713750dc2bc21"),
+    ):
+        assert schema.is_valid(data)
+        path = tmp_path / "report.json"
+        path.write_text(json.dumps(data))
+        report = load_report(path)
+        assert report.context is None
+        assert snapshot_id(report) == reference
+        assert json.loads(encode_report(report)) == data
+
+
+def test_directory_is_not_an_audit_file(tmp_path):
+    with pytest.raises(InvalidReport, match="local JSON file"):
+        load_report(tmp_path)
+
+
+@pytest.mark.parametrize("field", ["duplicates", "ambiguous_records"])
+def test_paths_only_excludes_object_counters(field, schema, tmp_path):
+    report = replace(demo(), items=demo().items[:3], context=replace(CONTEXT, mode="paths"))
+    data = report.as_dict()
+    assert schema.is_valid(data)
+    path = tmp_path / "report.json"
+    path.write_text(encode_report(report))
+    assert load_report(path) == report
+    data[field] = 4
+    assert not schema.is_valid(data)
+    path.write_text(json.dumps(data))
+    with pytest.raises(InvalidReport, match="object records"):
+        load_report(path)
+    # The same counts are possible in combined collection mode.
+    data["context"]["mode"] = "all"
+    data["items"].append(demo().items[3].as_dict())
+    assert schema.is_valid(data)
+    path.write_text(json.dumps(data))
+    assert getattr(load_report(path), field) == 4
+
+
 @pytest.mark.parametrize(
     "bad",
     [
@@ -191,12 +247,29 @@ def test_source_scope_agrees_with_observations(schema, tmp_path):
     path = tmp_path / "audit"
     path.write_text(encode_report(data))
     assert load_report(path) == data
-    for context in (replace(CONTEXT, mode="paths"), replace(CONTEXT, file_acls=False)):
+    for context in (
+        replace(CONTEXT, mode="paths"),
+        replace(CONTEXT, mode="objects", file_acls=False),
+        replace(CONTEXT, file_acls=False),
+    ):
+        assert not schema.is_valid(replace(data, context=context).as_dict())
         with pytest.raises(InvalidReport):
             encode_report(replace(data, context=context))
     skipped = replace(data.items[0], reason=Reason.SKIPPED)
+    assert not schema.is_valid(replace(data, items=(skipped,)).as_dict())
     with pytest.raises(InvalidReport):
         encode_report(replace(data, items=(skipped,)))
-    encode_report(replace(data, items=(skipped,), context=replace(CONTEXT, file_acls=False)))
+    disabled = replace(
+        data,
+        items=(skipped, replace(data.items[1], reason=Reason.LOCAL), data.items[3]),
+        context=replace(CONTEXT, file_acls=False),
+    )
+    assert schema.is_valid(disabled.as_dict())
+    encode_report(disabled)
+    objects = replace(
+        disabled, items=disabled.items[2:], context=replace(disabled.context, mode="objects")
+    )
+    assert schema.is_valid(objects.as_dict())
+    encode_report(objects)
     with pytest.raises(InvalidReport):
         encode_report(replace(data, context=replace(CONTEXT, observed_on="2026-02-29")))

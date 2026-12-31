@@ -1,12 +1,23 @@
 # Changelog
 
-## 0.2.1 · Unreleased
+## 0.3.0 · 2026-12-31
 
-- Flag changed evidence after a closed decision as `needs_review`, retain the previous status and highlight overdue dates. Use `compare --as-of` for a reproducible snapshot. Tracking v1 remains readable. New registers use v2.
+### Offline reports and decisions
+
+- Switch between Executive Summary, Technical Review and Remediation Tracker in a single offline report. Show audit provenance, trends for pairs, local deadlines and dated decision history. Support tracking on individual complete v2 audits.
+- Bind private decisions to the identity space, source, settings and snapshot pair. Keep the previous status when an entry returns and flag a repeated transition in a later pair as `needs_review`. Count pending and overdue reviews outside the current scope separately.
+- Distinguish shared IDs from evidence available in both audits. Classify repeated inconclusive results as `persistent_unknown`. Keep `unchanged` for matching assessed findings.
+- Reapply the displayed filters after Back, Forward and reload. Keep the selected view and theme across local page jumps.
 - Display the intersection and union of audit IDs, warn about disjoint scopes and record source context in new local v2 audits. Separate ambiguous object records from verified duplicates and exclude them from coverage.
 - Keep the 10,000-row boundary. Larger reports receive a unique export reference, numbered pages, a global search index and an unencrypted ZIP. Invalid destinations fail cleanly at either size.
 - Add offline search, direct page entry, selectable IDs and owner, status and deadline filters. One hash-authorized local script enhances the native HTML. The numbered index remains usable without JavaScript.
 - Require 100% combined Python line and branch coverage in local verification. Add optional, offline Playwright checks and refresh the screenshots.
+
+### File compatibility
+
+- Read v1 and v2 audits, including optional `context` and `ambiguous_records` fields rejected by 0.2.0. Validate a contextual audit with the installed wheel during local verification.
+- Write `logondigest.comparison/2` with snapshot IDs and assessment counts. Update downstream parsers for the new format and `persistent_unknown` change code.
+- Read tracking v1–v3 and write `logondigest.tracking/3`. Real registers without source provenance cannot transfer private notes. [Start a new register](docs/comparison.md#upgrading-an-existing-register) and review previous decisions manually.
 
 ## 0.2.0 · 2026-12-31
 

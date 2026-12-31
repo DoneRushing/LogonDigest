@@ -7,10 +7,11 @@ from pathlib import Path
 import pytest
 
 from logondigest.cli import main
+from logondigest.comparison import Counts, snapshot_id
 from logondigest.comparison.changes import Kind, compare
 from logondigest.demo import demo, later_demo
 from logondigest.exceptions import InvalidReport
-from logondigest.models import Collection, Reason, Report, Subject
+from logondigest.models import AuditContext, Collection, Reason, Report, Subject
 from logondigest.reporting.changes import write_comparison
 from logondigest.validation import encode_report, load_report
 
@@ -19,18 +20,87 @@ def test_reorder_relabel_and_localize_without_changing_identity():
     original = demo()
     reverse = replace(original, items=original.items[::-1])
     assert compare(original, reverse) == compare(reverse, original)
-    assert compare(original, demo("fr")).counts == {Kind.UNCHANGED: 12}
+    same = {Kind.UNCHANGED: 9, Kind.PERSISTENT_UNKNOWN: 3}
+    assert compare(original, demo("fr")).counts == same
     swapped = list(original.items)
     first, second = swapped[:2]
     swapped[0] = replace(first, label=second.label)
     swapped[1] = replace(second, label=first.label)
-    assert compare(original, replace(original, items=tuple(swapped))).counts == {Kind.UNCHANGED: 12}
+    assert compare(original, replace(original, items=tuple(swapped))).counts == same
+
+
+def test_snapshot_references_use_canonical_audit_contents(tmp_path):
+    context = AuditContext("2026-12-30", "e" * 32, "all", True, False)
+    original = replace(demo(), context=context)
+    reordered = replace(original, items=original.items[::-1]).as_dict()
+    path = tmp_path / "audit.json"
+    path.write_text(json.dumps(reordered, indent=2, sort_keys=True))
+    result = compare(original, load_report(path))
+    reference = snapshot_id(original)
+    assert result.before_id == result.after_id == reference
+    assert reference == f"{int(reference, 16):032x}"
+    variants = [
+        replace(original, context=replace(context, observed_on="2026-12-31")),
+        replace(original, context=replace(context, source_id="f" * 32)),
+        replace(original, context=replace(context, policies=True)),
+        replace(original, items=later_demo().items),
+        replace(original, duplicates=1),
+        replace(original, ambiguous_records=2),
+        replace(original, synthetic=False),
+    ]
+    assert len({snapshot_id(report) for report in [original, *variants]}) == len(variants) + 1
+
+
+def test_assessment_is_separate_from_identity_overlap():
+    pair = compare(demo(), later_demo())
+    assert pair.before_counts == Counts(6, 3, 3)
+    assert pair.after_counts == Counts(8, 1, 3)
+    assert pair.common == 11 and pair.jointly_assessed == 7
+    assert pair.overlap == "84.6%" and pair.joint_coverage == "63.6%"
+    data = json.loads(pair.to_json())
+    assert data["snapshot_ids"] == {
+        "before": snapshot_id(demo()),
+        "after": snapshot_id(later_demo()),
+    }
+    assert data["assessment"] == {
+        "before": {"total": 12, "assessed": 9, "confirmed": 6, "potential": 3, "indeterminate": 3},
+        "after": {"total": 12, "assessed": 9, "confirmed": 8, "potential": 1, "indeterminate": 3},
+        "jointly_assessed": 7,
+        "joint_ratio": 7 / 11,
+    }
+    no_rows = compare(demo(), replace(demo(), items=()))
+    assert no_rows.joint_coverage == "N/A"
+    assert json.loads(no_rows.to_json())["assessment"]["joint_ratio"] is None
+
+
+@pytest.mark.parametrize("fr", [True, False])
+def test_unknown_evidence_does_not_count_as_shared_assessment(fr):
+    row = demo().items[1]
+    original = replace(demo(), items=(row,))
+    changed = replace(original, items=(replace(row, reason=Reason.CONFLICT),))
+    pair = compare(original, changed)
+    assert pair.overlap == "100.0%" and pair.joint_coverage == "0.0%"
+    assert pair.counts == {Kind.UNVERIFIABLE: 1}
+    assert pair.scope_note(fr)
+    repeated = compare(original, original)
+    assert repeated.counts == {Kind.PERSISTENT_UNKNOWN: 1}
+    assert repeated.jointly_assessed == 0
+    assert repeated.scope_note(fr)
+    assert json.loads(repeated.to_json())["items"][0]["change"] == "persistent_unknown"
 
 
 def test_all_outcomes_and_reversed_direction():
     earlier, later = demo(), later_demo()
     result = compare(earlier, later)
-    assert result.counts == {kind: 8 if kind is Kind.UNCHANGED else 1 for kind in Kind}
+    assert result.counts == {
+        Kind.UNCHANGED: 6,
+        Kind.PERSISTENT_UNKNOWN: 2,
+        Kind.VERIFY: 1,
+        Kind.UNVERIFIABLE: 1,
+        Kind.SCOPE: 1,
+        Kind.NEW: 1,
+        Kind.CHANGED: 1,
+    }
     assert [row.resource_id for row in result.items] == [f"{i:032x}" for i in range(1, 14)]
     assert result.items[0].kind is Kind.VERIFY
     assert result.items[3].kind is Kind.UNVERIFIABLE
@@ -42,7 +112,12 @@ def test_all_outcomes_and_reversed_direction():
     # A new ID using the exact same label is a scope change.
     moved = replace(earlier.items[0], resource_id="a" * 32)
     result = compare(earlier, replace(earlier, items=(moved, *earlier.items[1:])))
-    assert result.counts == {Kind.SCOPE: 1, Kind.NEW: 1, Kind.UNCHANGED: 11}
+    assert result.counts == {
+        Kind.SCOPE: 1,
+        Kind.NEW: 1,
+        Kind.UNCHANGED: 8,
+        Kind.PERSISTENT_UNKNOWN: 3,
+    }
 
 
 @pytest.mark.parametrize(
@@ -53,7 +128,7 @@ def test_missing_evidence_never_means_a_fix(reason):
     row = replace(original.items[0], reason=reason)
     changed = replace(original, items=(row,))
     assert compare(original, changed).items[0].kind is Kind.UNVERIFIABLE
-    assert compare(changed, changed).items[0].kind is Kind.UNCHANGED
+    assert compare(changed, changed).items[0].kind is Kind.PERSISTENT_UNKNOWN
     assert compare(changed, original).items[0].kind is Kind.CHANGED
 
 
@@ -90,13 +165,14 @@ def test_offline_roundtrip_and_examples(lang, tmp_path, capsys, assert_offline):
     body = Path(html).read_text(encoding="utf-8")
     assert ("Correction à confirmer" if lang == "fr" else "Correction to confirm") in body
     assert ("Vérification impossible" if lang == "fr" else "Verification impossible") in body
-    assert ("Aucun changement: 8" if lang == "fr" else "Unchanged: 8") in capsys.readouterr().out
+    assert ("Aucun changement: 6" if lang == "fr" else "Unchanged: 6") in capsys.readouterr().out
     assert body.count('<details class="change"') == 13
     assert 'href="#scope_to_review"' in body
     assert_offline(body)
     assert "default-src 'none'" in body
     exported = json.loads(Path(data).read_text(encoding="utf-8"))
-    assert exported["format"] == "logondigest.comparison/1" and exported["synthetic"]
+    assert exported["format"] == "logondigest.comparison/2" and exported["synthetic"]
+    assert exported["counts"]["persistent_unknown"] == 2
     assert sum(exported["counts"].values()) == len(exported["items"]) == 13
     assert exported["items"][0]["before"] == "allow_observed"
     assert exported["items"][0]["after"] == "no_matching_allow"

@@ -1,5 +1,6 @@
 """Run local checks, then build and exercise the offline wheel in a clean environment."""
 
+import json
 import os
 import subprocess
 import sys
@@ -43,12 +44,32 @@ def verify_wheel(work: Path) -> None:
     )
     run(cli, "demo", "--lang", "fr", "--html", "report-fr.html", cwd=work)
     run(cli, "report", "audit.json", "--html", "reloaded.html", cwd=work)
+    # Older releases rejected the optional v2 metadata emitted by the source adapter.
+    # Check the actual installed reader, including the private register round trip.
+    audit = json.loads((work / "audit.json").read_text(encoding="utf-8"))
+    audit["context"] = {
+        "observed_on": "2026-12-30",
+        "source_id": "a" * 32,
+        "mode": "all",
+        "file_acls": True,
+        "policies": True,
+    }
+    audit["ambiguous_records"] = 1
+    (work / "dated.json").write_text(json.dumps(audit), encoding="utf-8")
+    single = [cli, "report", "dated.json", "--as-of", "2026-12-31"]
+    run(*single, "--save-tracking", "dated-tracking.json", cwd=work)
+    run(*single, "--tracking", "dated-tracking.json", "--html", "dated.html", cwd=work)
+    dated = (work / "dated.html").read_text(encoding="utf-8")
+    if "2026-12-30" not in dated or "a" * 32 not in dated:
+        raise SystemExit("The installed reader lost audit provenance.")
     pair = [cli, "compare", "audit.json", "audit-after.json", "--as-of", "2026-12-31"]
     run(*pair, "--save-tracking", "blank.json", cwd=work)
     run(
         cli,
         "track",
         "blank.json",
+        "--as-of",
+        "2026-12-31",
         "--id",
         f"{1:032x}",
         "--owner",
@@ -68,6 +89,8 @@ def verify_wheel(work: Path) -> None:
         cli,
         "track",
         "tracking.json",
+        "--as-of",
+        "2027-01-08",
         "--id",
         f"{1:032x}",
         "--status",

@@ -8,7 +8,7 @@ from functools import cached_property
 
 from ..exceptions import InvalidReport
 from ..models import AuditContext, Collection, Observation, Permission, Reason, Report, Subject
-from . import percentage
+from . import Counts, percentage, snapshot_id, summarize
 
 
 class Kind(str, Enum):
@@ -17,6 +17,7 @@ class Kind(str, Enum):
     SCOPE = "scope_to_review"
     NEW = "new_resource"
     CHANGED = "evidence_changed"
+    PERSISTENT_UNKNOWN = "persistent_unknown"
     UNCHANGED = "unchanged"
 
 
@@ -45,6 +46,11 @@ class Comparison:
     identity_space: str
     synthetic: bool
     items: tuple[Change, ...]
+    before_id: str
+    after_id: str
+    before_counts: Counts
+    after_counts: Counts
+    jointly_assessed: int
     ambiguous_before: int = 0
     ambiguous_after: int = 0
     before_context: AuditContext | None = None
@@ -58,10 +64,13 @@ class Comparison:
     def overlap(self) -> str:
         return percentage(self.common, len(self.items))
 
+    @property
+    def joint_coverage(self) -> str:
+        return percentage(self.jointly_assessed, self.common)
+
     def scope_summary(self, fr: bool) -> list[str]:
-        counts = self.counts
-        before = len(self.items) - counts[Kind.NEW]
-        after = len(self.items) - counts[Kind.SCOPE]
+        before = self.before_counts.total
+        after = self.after_counts.total
         details = f"{self.common}/{len(self.items)}" if self.items else ("N/D" if fr else "N/A")
         earlier = f" ({self.before_context.observed_on})" if self.before_context else ""
         later = f" ({self.after_context.observed_on})" if self.after_context else ""
@@ -86,6 +95,14 @@ class Comparison:
                 "Aucune ressource commune. Vérifiez le périmètre avant de conclure."
                 if fr
                 else "No shared resources. Check the review scope before drawing conclusions."
+            )
+        elif self.jointly_assessed < self.common:
+            notes.append(
+                "Des ressources communes restent indéterminées dans au moins un audit. "
+                "Vérifiez les données manquantes avant de conclure."
+                if fr
+                else "Some shared resources lack sufficient evidence in one or both audits. "
+                "Check the missing evidence before drawing conclusions."
             )
         first, second = self.before_context, self.after_context
         if first and second:
@@ -127,12 +144,19 @@ class Comparison:
     def to_json(self) -> str:
         counts = self.counts
         data = {
-            "format": "logondigest.comparison/1",
+            "format": "logondigest.comparison/2",
             "identity_space": self.identity_space,
             "synthetic": self.synthetic,
+            "snapshot_ids": {"before": self.before_id, "after": self.after_id},
+            "assessment": {
+                "before": self.before_counts.as_dict(),
+                "after": self.after_counts.as_dict(),
+                "jointly_assessed": self.jointly_assessed,
+                "joint_ratio": self.jointly_assessed / self.common if self.common else None,
+            },
             "overlap": {
-                "before": len(self.items) - counts[Kind.NEW],
-                "after": len(self.items) - counts[Kind.SCOPE],
+                "before": self.before_counts.total,
+                "after": self.after_counts.total,
                 "shared": self.common,
                 "union": len(self.items),
                 "ratio": self.common / len(self.items) if self.items else None,
@@ -157,6 +181,8 @@ def _classify(before: Observation | None, after: Observation | None) -> Kind:
     if before.scope is not after.scope:
         raise InvalidReport("The same resource ID has different types across audits.")
     if before.reason is after.reason:
+        if after.permission is Permission.UNKNOWN:
+            return Kind.PERSISTENT_UNKNOWN
         return Kind.UNCHANGED
     if after.permission is Permission.UNKNOWN:
         return Kind.UNVERIFIABLE
@@ -181,10 +207,25 @@ def compare(before: Report, after: Report) -> Comparison:
         raise InvalidReport("Audits use different data sources or identity keys.")
     if before.collection is not Collection.COMPLETE or after.collection is not Collection.COMPLETE:
         raise InvalidReport("Comparison requires two complete collections.")
-    old, new = _index(before), _index(after)
+    # A single-audit tracker compares the same object with itself. Reuse its
+    # reference, totals and index, and hash before allocating the union of rows.
+    before_id = snapshot_id(before)
+    after_id = before_id if after is before else snapshot_id(after)
+    before_counts = summarize(before)
+    after_counts = before_counts if after is before else summarize(after)
+    old = _index(before)
+    new = old if after is before else _index(after)
     items = []
+    jointly_assessed = 0
     for uid in sorted(old.keys() | new.keys()):
         previous, current = old.get(uid), new.get(uid)
+        if (
+            previous is not None
+            and current is not None
+            and previous.permission is not Permission.UNKNOWN
+            and current.permission is not Permission.UNKNOWN
+        ):
+            jointly_assessed += 1
         row = current or old[uid]
         items.append(
             Change(
@@ -197,11 +238,16 @@ def compare(before: Report, after: Report) -> Comparison:
             )
         )
     return Comparison(
-        before.identity_space,
-        before.synthetic,
-        tuple(items),
-        before.ambiguous_records,
-        after.ambiguous_records,
-        before.context,
-        after.context,
+        identity_space=before.identity_space,
+        synthetic=before.synthetic,
+        items=tuple(items),
+        before_id=before_id,
+        after_id=after_id,
+        before_counts=before_counts,
+        after_counts=after_counts,
+        jointly_assessed=jointly_assessed,
+        ambiguous_before=before.ambiguous_records,
+        ambiguous_after=after.ambiguous_records,
+        before_context=before.context,
+        after_context=after.context,
     )
