@@ -1,8 +1,7 @@
 ![LogonDigest · Active Directory access reviews](docs/assets/banner.svg)
 
-[![CI](https://github.com/DoneRushing/LogonDigest/actions/workflows/ci.yml/badge.svg)](https://github.com/DoneRushing/LogonDigest/actions/workflows/ci.yml)
 [![Python 3.10 to 3.14](https://img.shields.io/badge/Python-3.10–3.14-235d52)](#compatibility)
-[![Package coverage gate 95%](https://img.shields.io/badge/offline_coverage_gate-95%25-197555)](.github/workflows/ci.yml)
+[![Offline package coverage target 95%](https://img.shields.io/badge/offline_coverage_target-95%25-197555)](docs/development.md#verification)
 [![MIT license](https://img.shields.io/badge/license-MIT-334956)](LICENSE)
 
 [Guide en français](docs/fr.md) · [Local report](examples/report.html) · [Evidence and limitations](docs/evidence.md) · [Changes](CHANGELOG.md)
@@ -74,12 +73,12 @@ python -m pip install ".[dev]"
 ruff check .
 ruff format --check .
 mypy
-python -m pytest --cov --cov-report=term-missing
+python -m pytest --cov --cov-report=term-missing --cov-fail-under=60
 python -m coverage report --include='src/logondigest/*' --fail-under=95
 python -m build
 ```
 
-[CI](.github/workflows/ci.yml) checks Python 3.10–3.14, measures branch coverage, tests the installed wheel and compares both demo files with the committed examples. The package coverage gate is 95%. The full suite, including legacy adapters, has a separate 60% gate. See the [release checklist](docs/development.md).
+Run these checks locally. The first coverage threshold covers the package and source adapters. The second covers only the offline package. See the [release checklist](docs/development.md).
 
 ## License
 

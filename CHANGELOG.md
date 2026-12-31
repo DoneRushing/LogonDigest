@@ -21,4 +21,4 @@
 ### Distribution and documentation
 
 - Add an offline report CLI with English and French HTML output, synthetic data and a screenshot of the BloodHound CE frontend using simulated API responses.
-- Add a Python test matrix, Ruff, mypy, branch coverage gates, Dependabot and a tag-gated draft release build.
+- Add local pytest, Ruff, mypy and branch coverage checks, a Python dependency review template and a manual release checklist.

@@ -7,7 +7,7 @@ Use LogonDigest only for systems and data you are authorized to review. The pipx
 - Keep exports in a trusted, access-controlled local directory. Do not commit domain data, credentials, API tokens, raw errors or screenshots from a real environment.
 - New files use exclusive creation with mode `0600` on POSIX. Windows inherits directory permissions. Network mounts cannot reliably be distinguished from local directories, so choose the destination carefully.
 - Separate local files are written independently. An error on a later output or API step does not remove a completed export. A crash may leave an incomplete file.
-- The original source adapter accepts sensitive command-line arguments. Such values can appear in history or process listings. Never paste secrets into examples, tickets, shared terminals or CI. The legacy external file-permission fallback may temporarily store authentication material on disk.
+- The original source adapter accepts sensitive command-line arguments. Such values can appear in history or process listings. Never paste secrets into examples, tickets, shared terminals or build logs. The legacy external file-permission fallback may temporarily store authentication material on disk.
 - Treat JSON, HTML, LDIF, ZIP and OpenGraph files as confidential until reviewed. The summary avoids directory names and identifiers, but counts and labels may still be sensitive.
 - The legacy unauthenticated listener and streaming mode have been removed. Explicit HTTPS submission is separate from the local reporting CLI.
 
