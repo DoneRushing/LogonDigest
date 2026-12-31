@@ -9,6 +9,7 @@ import threading
 import uuid
 
 from logondigest.exceptions import AuditError
+from logondigest.validation import inherited
 
 from .transport import directory_server
 
@@ -142,9 +143,9 @@ def ldap_bind(dc, user, password, domain=""):
 
 
 def discover_contexts(conn):
+    """rootDSE : contexte de nommage, configuration, domaine."""
     from ldap3 import BASE
 
-    """rootDSE : contexte de nommage, configuration, domaine."""
     conn.search(
         search_base="",
         search_filter="(objectClass=*)",
@@ -356,34 +357,28 @@ def parse_dacl(raw):
 
     sd = SR_SECURITY_DESCRIPTOR()
     sd.fromString(raw)
-    try:
-        dacl = sd["Dacl"]
-    except Exception:
-        return []
-    if not dacl:
-        return []
-    try:
-        data = dacl["Data"]
-    except Exception:
-        return []
-    if not data:
-        return []
-    aces = data if isinstance(data, list) else getattr(data, "aces", [])
+    dacl = sd["Dacl"]
+    if not dacl_present(raw) or not dacl:
+        raise ValueError("No verifiable DACL.")
+    data = dacl["Data"]
+    aces = data if isinstance(data, list) else getattr(data, "aces", None)
+    if aces is None or len(aces) != dacl["AceCount"]:
+        raise ValueError("Incomplete DACL.")
     out = []
     for ace in aces:
         body = ace["Ace"]
-        if "Sid" not in body.fields:
-            continue
+        if "Sid" not in body.fields or ace["AceType"] not in (0x00, 0x01, 0x05, 0x06):
+            raise ValueError("Unsupported or conditional entry.")
         flags = ace["AceFlags"]
         if flags & 0x08:  # INHERIT_ONLY : inactif ici
             continue
         sid = body["Sid"].formatCanonical()
         mask = body["Mask"]["Mask"]
-        allow = ace["AceType"] in (0x00, 0x05, 0x09, 0x0B)  # allowed / allowed-object / callbacks
+        allow = ace["AceType"] in (0x00, 0x05)
         obj_guid = ""
         if "Flags" in body.fields and body["Flags"] & 0x01 and "ObjectType" in body.fields:
             obj_guid = guid_to_str(body["ObjectType"])
-        out.append((sid, allow, mask, obj_guid, bool(flags & 0x02)))
+        out.append((sid, allow, mask, obj_guid, inherited(flags)))
     return out
 
 
@@ -443,7 +438,9 @@ def aces_via_smbcacls(host, share, path, creds, resolve=None):
             text=True,
             timeout=30,
         )
-        text = (out.stdout or "") + (out.stderr or "")
+        if out.returncode:
+            return None, "unreadable"
+        text = out.stdout or ""
     except Exception as exc:
         return None, "smbcacls: %s" % exc
     finally:
@@ -462,11 +459,26 @@ def aces_via_smbcacls(host, share, path, creds, resolve=None):
             continue
         principal, _, body = line[4:].partition(":")
         parts = body.split("/")
+        if len(parts) != 3 or parts[0].upper() not in ("ALLOWED", "DENIED"):
+            return None, "incomplete"
         verdict = parts[0].upper()
         flags = parts[1].upper() if len(parts) > 1 else ""
         raw_rights = parts[2] if len(parts) > 2 else "0"
-        if "IO" in flags:
-            continue
+        flag_names = set(flags.split("|"))
+        if flags.lower().startswith("0x") or flags.isdecimal():
+            try:
+                flag_bits = int(flags, 16 if flags.lower().startswith("0x") else 10)
+            except ValueError:
+                return None, "incomplete"
+            if flag_bits & 0x08:
+                continue
+            was_inherited = inherited(flag_bits)
+        elif flag_names <= {"", "CI", "OI", "IO", "NP", "I", "ID"}:
+            if "IO" in flag_names:
+                continue
+            was_inherited = bool(flag_names & {"I", "ID"})
+        else:
+            return None, "incomplete"
         allow = verdict.startswith("ALLOW")
         word = RIGHT_WORDS.get(raw_rights.upper())
         if word is not None:
@@ -477,7 +489,7 @@ def aces_via_smbcacls(host, share, path, creds, resolve=None):
                     int(raw_rights, 16) if raw_rights.lower().startswith("0x") else int(raw_rights)
                 )
             except ValueError:
-                continue
+                return None, "incomplete"
         low = principal.lower()
         sid = WELL_KNOWN_PRINCIPALS.get(low)
         if sid is None and resolve:
@@ -486,9 +498,9 @@ def aces_via_smbcacls(host, share, path, creds, resolve=None):
         if not sid:
             unresolved.add(principal)
             continue
-        aces.append((sid, allow, mask, "", "I" in flags))
+        aces.append((sid, allow, mask, "", was_inherited))
 
-    if not aces and unresolved:
+    if unresolved:
         return None, "principaux non resolus: %s" % ", ".join(sorted(unresolved))[:120]
     return aces, None
 
@@ -595,8 +607,9 @@ def read_file_aces(unc, creds, resolve=None, pool=None):
             if raw is None:
                 last = "%s: %s" % (target, last_err)
                 continue
-            aces = parse_dacl(raw)
-            if not aces and not dacl_present(raw):
+            if len(raw) < 20:
+                return None, "invalid descriptor"
+            if not dacl_present(raw):
                 # SD vide : le serveur n'a pas renvoye de DACL. Ne pas le lire
                 # comme "personne ne peut ecrire" ; tenter le repli Samba.
                 fb, ferr = aces_via_smbcacls(target, share, path, creds, resolve)
@@ -604,7 +617,7 @@ def read_file_aces(unc, creds, resolve=None, pool=None):
                     return fb, None
                 last = "%s: SD vide (aucun DACL renvoye ; %s)" % (target, ferr)
                 continue
-            return aces, None
+            return parse_dacl(raw), None
         except Exception as exc:
             last = "%s: %s" % (target, exc)
         finally:

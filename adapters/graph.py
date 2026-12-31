@@ -4,6 +4,9 @@ import hashlib
 import json
 from concurrent.futures import ThreadPoolExecutor
 
+from logondigest.models import Confidence, Observation, Reason, Report, Subject
+from logondigest.validation import assessment
+
 from .legacy import (
     PATH_ATTRS,
     SmbPool,
@@ -66,6 +69,8 @@ def build_payload(
 ):
     nodes, edges, seen = [], [], set()
     paths_seen = {}
+    path_reasons = {}
+    observations = []
     name_to_sid = {}
     for o in objs:
         sam = (o.get("sam") or "").lower()
@@ -74,6 +79,15 @@ def build_payload(
             name_to_sid[sam] = sid
 
     def add_edge(edge):
+        declaration = edge["kind"] == "LogonPath_UsedBy"
+        edge.setdefault("properties", {}).update(
+            {
+                "confidence": Confidence.CONFIRMED.value
+                if declaration
+                else Confidence.POTENTIAL.value,
+                "evidence": "declared_reference" if declaration else "allow_entry",
+            }
+        )
         key = json.dumps(edge, sort_keys=True)
         if key not in seen:
             seen.add(key)
@@ -94,11 +108,10 @@ def build_payload(
                     "domain": dom,
                     "local_only": local,
                     "acl_readable": False,
-                    "writable_by": 0,
-                    "writable_sids": [],
                 },
             }
             nodes.append(paths_seen[key])
+            path_reasons[key] = Reason.LOCAL if local else Reason.SKIPPED
             if not local and read_acls:
                 remote.append((key, unc))
         return key
@@ -122,7 +135,7 @@ def build_payload(
                 )
 
     # ---- 2. scripts pousses par GPO
-    for g in gpo_scripts or []:
+    for g in (gpo_scripts or []) if paths and read_acls else []:
         unc = g["unc"]
         key = target_node(
             unc, "gpoScriptsIni", g.get("kind", "logon"), g.get("domain") or domain, False
@@ -152,20 +165,27 @@ def build_payload(
                 )
         finally:
             pool.close()
-        for key, (aces, err) in results:
+        for key, (aces, error) in results:
             node = paths_seen[key]
-            if aces is None:
-                node["properties"]["acl_error"] = (err or "")[:200]
+            if aces is None or error:
+                path_reasons[key] = Reason.UNREADABLE
                 continue
             node["properties"]["acl_readable"] = True
-            for asid, allow, mask, _g, inherited in aces:
+            candidates = [entry for entry in aces if bits(entry[2], FILE_WRITE_MASKS)]
+            principals = {entry[0] for entry in candidates if entry[1]}
+            reason = assessment(
+                has_allow=bool(principals),
+                has_deny=any(not entry[1] for entry in candidates),
+                incomplete=any(entry[3] for entry in candidates),
+            )
+            path_reasons[key] = reason
+            if reason not in (Reason.ALLOW, Reason.NO_MATCH):
+                continue
+            node["properties"]["observed_allow_count"] = len(principals)
+            for asid, allow, mask, _g, inherited in candidates:
                 if not allow:
                     continue
                 rights = bits(mask, FILE_WRITE_MASKS)
-                if not rights:
-                    continue
-                node["properties"]["writable_by"] += 1
-                node["properties"]["writable_sids"].append(asid)
                 add_edge(
                     {
                         "kind": "LogonPath_Write",
@@ -175,15 +195,38 @@ def build_payload(
                     }
                 )
 
+    for number, (key, node) in enumerate(paths_seen.items(), 1):
+        observation = Observation(f"Path {number:04d}", Subject.PATH, path_reasons[key])
+        node["properties"].update(observation.annotations())
+        observations.append(observation)
+
     # ---- 4. ACL objet-level
     if objects:
-        for o in objs:
+        for number, o in enumerate(objs, 1):
             sid = sid_to_str(o.get("sid"))
+            label = f"Object {number:04d}"
             if not sid or not o.get("sd"):
+                reason = Reason.MISSING if not o.get("sd") else Reason.PARTIAL
+                observations.append(Observation(label, Subject.OBJECT, reason))
                 continue
             try:
                 aces = parse_dacl(_one(o["sd"]))
+            except ImportError:
+                raise
             except Exception:
+                observations.append(Observation(label, Subject.OBJECT, Reason.PARSE_ERROR))
+                continue
+            candidates = [entry for entry in aces if bits(entry[2], AD_WRITE_MASKS)]
+            reason = assessment(
+                has_allow=any(entry[1] for entry in candidates),
+                has_deny=any(not entry[1] for entry in candidates),
+                incomplete=any(
+                    asid == sid or (guid and guid not in attrmap and guid not in rightsmap)
+                    for asid, _, _, guid, _ in candidates
+                ),
+            )
+            observations.append(Observation(label, Subject.OBJECT, reason))
+            if reason is not Reason.ALLOW:
                 continue
             for asid, allow, mask, obj_guid, inherited in aces:
                 if not allow or asid == sid:
@@ -228,6 +271,4 @@ def build_payload(
                     }
                 )
 
-    for n in paths_seen.values():
-        n["properties"]["writable_sids"] = sorted(set(n["properties"]["writable_sids"]))
-    return {"graph": {"nodes": nodes, "edges": edges}}, paths_seen
+    return {"graph": {"nodes": nodes, "edges": edges}}, Report(tuple(observations))

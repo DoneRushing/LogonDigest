@@ -5,6 +5,7 @@ import json
 import sys
 from pathlib import Path
 
+from logondigest.comparison import summarize
 from logondigest.config import Scope, check_dc, local_path, require_https
 from logondigest.exceptions import AuditError
 from logondigest.reporting.files import write_text
@@ -78,6 +79,7 @@ def parser():
     ap.add_argument("--no-gpo", action="store_true", help="ignorer les scripts GPO")
     ap.add_argument("--mode", choices=["paths", "objects", "all"], default="all")
     ap.add_argument("--no-acl", action="store_true", help="aucun acces SMB")
+    ap.add_argument("--audit", type=Path, help="Local audit JSON without names or SIDs")
     ap.add_argument("--out", default="payload.json")
     ap.add_argument("--ldif", default=None, help="ecrit aussi un dump LDIF")
     ap.add_argument("--zip", action="store_true", help="ecrit aussi les .zip d'ingestion")
@@ -99,6 +101,8 @@ def run(args):
         check_dc(target)
     out = local_path(Path(args.out))
     schema = local_path(Path(args.schema))
+    if args.audit:
+        local_path(args.audit)
     if args.ldif:
         local_path(Path(args.ldif))
     if args.bloodhound is not None:
@@ -131,7 +135,7 @@ def run(args):
         "nthash": args.nthash,
     }
 
-    payload, _ = build_payload(
+    payload, report = build_payload(
         objs,
         domain,
         creds,
@@ -145,6 +149,13 @@ def run(args):
     )
     text = json.dumps(payload, indent=2)
     write_text(out, text)
+    if args.audit:
+        write_text(args.audit, json.dumps(report.as_dict(), indent=2) + "\n")
+    counts = summarize(report)
+    print(
+        f"ACL reviews: {counts.confirmed} confirmed, {counts.potential} potential, "
+        f"{counts.indeterminate} indeterminate."
+    )
     if args.ldif:
         write_text(Path(args.ldif), "\n".join(ldifs))
     if args.zip:
