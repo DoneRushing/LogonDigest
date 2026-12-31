@@ -198,6 +198,16 @@ def test_path_identity_is_scoped_and_stable():
         scoped([{"paths": {"profilePath": "example"}}])
 
 
+@pytest.mark.skipif(os.name != "posix", reason="POSIX directory modes")
+def test_shared_writable_identity_directory_is_rejected_before_key_creation():
+    path = identity.identity_path()
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path.parent.chmod(0o770)
+    with pytest.raises(AuditError, match="identity store"):
+        identity.load_identity_key()
+    assert not path.exists()
+
+
 def test_key_is_persistent_and_private(tmp_path):
     path = identity.identity_path()
     with patch.object(Path, "home", return_value=tmp_path):

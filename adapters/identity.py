@@ -23,6 +23,10 @@ def load_identity_key() -> bytes:
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     if path.parent.is_symlink() or path.is_symlink():
         raise AuditError("The identity store cannot be a symbolic link.")
+    if os.name == "posix":
+        directory = path.parent.stat()
+        if directory.st_uid != os.getuid() or stat.S_IMODE(directory.st_mode) & 0o022:
+            raise AuditError("Only the current user may control the identity store.")
     if not path.exists():
         key = secrets.token_bytes(32)
         with private_file(path) as output:

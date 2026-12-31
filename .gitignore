@@ -23,8 +23,7 @@ payload*.json
 audit*.json
 report*.html
 access-review.html
-*.html.pages/
-*.htm.pages/
+*.pages/
 tracking*.json
 comparison*.json
 comparison*.html

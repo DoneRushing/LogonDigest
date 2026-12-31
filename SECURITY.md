@@ -15,7 +15,7 @@ Use LogonDigest only for systems and data you are authorized to review. The pipx
 
 ## Stable identity key
 
-The source adapter creates a private random key at `~/.local/state/logondigest/identity.key` on the first explicit audit. It stores no login credentials there. On POSIX a new containing directory uses `0700` and the key uses `0600`. Keep this directory private. Windows uses the inherited directory ACL. The offline reporting commands never need the key.
+The source adapter creates a private random key at `~/.local/state/logondigest/identity.key` on the first explicit audit. It stores no login credentials there. On POSIX a new containing directory uses `0700` and the key uses `0600`. The adapter rejects a key directory owned by another user or writable by a group or the public. Windows uses the inherited directory ACL. The offline reporting commands never need the key.
 
 The adapter derives pseudonyms and an identity-space marker using HMAC-SHA-256 truncated to 128 bits. The key stays outside the export. These values allow correlation across reviews and should be treated as confidential. They do not authenticate the file. Use trusted local input, restricted backups and a consistent review context. Deleting or rotating the key breaks comparisons with older audits. A damaged or insecure key should be restored from a trusted copy.
 
