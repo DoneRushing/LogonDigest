@@ -4,7 +4,7 @@
 [![Offline package coverage target 95%](https://img.shields.io/badge/offline_coverage_target-95%25-197555)](docs/development.md#verification)
 [![MIT license](https://img.shields.io/badge/license-MIT-334956)](LICENSE)
 
-[Sample report](examples/report.html) · [Evidence and limitations](docs/evidence.md) · [Changes](CHANGELOG.md) · [French guide](docs/fr.md)
+[Report preview](#report-preview) · [Sample HTML](examples/report.html) · [Evidence and limitations](docs/evidence.md) · [Changes](CHANGELOG.md) · [French guide](docs/fr.md)
 
 **LogonDigest** helps administrators review permissions on Active Directory objects and paths referenced at sign-in. It distinguishes an observed allow entry from an incomplete check. Reports work offline in a browser and include a suggested review step for each observation.
 
@@ -15,27 +15,37 @@
 >
 > LogonDigest is provided “as is” without warranty. To the fullest extent permitted by applicable law, the author and contributors are not liable for any claims, losses, or damages arising from the use or misuse of this software. See the [MIT License](LICENSE).
 
+## Report preview
+
+In this [fictional audit](examples/audit.json), LogonDigest could assess all six AD objects and three of the six paths. **75% coverage** describes the share of checks with enough evidence. It does not measure directory security.
+
+[![Desktop report showing all twelve findings, coverage by resource type and the review step for Studio shared folder](docs/assets/report.png)](docs/assets/report.png)
+
+<p align="center">
+  <a href="docs/assets/report-dark.png"><img src="docs/assets/report-dark.png" width="74%" alt="Dark mode showing three indeterminate paths and review steps for Studio profile and Finance records"></a>
+  <a href="docs/assets/report-mobile.png"><img src="docs/assets/report-mobile.png" width="24%" alt="Mobile view of two potential AD object permissions with the Printing service review step expanded"></a>
+</p>
+
+Select any screenshot to enlarge it, or try these filters in the [sample report](examples/report.html).
+
+- **[Dark mode](docs/assets/report-dark.png)** · Choose **Paths → Indeterminate**. Open **Studio profile** to see what to request when the access control list (ACL) is unavailable.
+- **[Mobile](docs/assets/report-mobile.png)** · Choose **AD objects → Potential**. Open **Printing service** to see what the owner should verify.
+
 ## Try it with fictional data
 
-Download the [sample HTML report](examples/report.html) and open it in your browser. The moon icon switches to dark mode. To generate the same report locally, install the reporting CLI with [pipx](https://pipx.pypa.io/) from this checkout.
+Open the [sample HTML report](examples/report.html) on GitHub, choose **Download raw file** and open the saved file in your browser. The moon icon switches to dark mode. To generate the same report locally, install the reporting CLI with [pipx](https://pipx.pypa.io/) from this checkout.
 
 ```sh
 pipx install .
 logondigest demo --json audit-demo.json --html report-demo.html
 ```
 
-In the report, choose **Paths** and **Indeterminate** to find the three inconclusive checks. Expand **Studio profile** to see the suggested follow-up. The filter counts reflect the selected resource type. Coverage always describes the full report.
-
-The HTML contains no scripts, telemetry, external fonts or API calls. Filters only change what appears on screen. Printing includes all observations, so treat the entire file as sensitive when working with real data. Choose fresh file names for each export.
-
 ```text
 12 observations | 6 confirmed | 3 potential | 3 indeterminate
 Coverage 9/12 (75.0%)
 ```
 
-![Access review showing three of six paths assessed, all six AD objects assessed and the first review step expanded](docs/assets/report.png)
-
-The demo checks six paths and six objects. Three of the paths have insufficient evidence. The 75% figure measures how much of this sample could be assessed. It says nothing about the percentage of secure accounts.
+The HTML contains no scripts, telemetry, external fonts or API calls. Filter counts reflect the selected resource type. Coverage and printed reports always include all observations. Treat the entire file as sensitive when working with real data and choose fresh file names for each export.
 
 To validate an existing [audit file](examples/audit.json) and generate an English report, run the following command.
 
