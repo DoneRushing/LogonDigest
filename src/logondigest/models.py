@@ -35,11 +35,18 @@ class Subject(str, Enum):
     OBJECT = "object"
 
 
+class Collection(str, Enum):
+    COMPLETE = "complete"
+    PARTIAL = "partial"
+    UNKNOWN = "unknown"
+
+
 @dataclass(frozen=True)
 class Observation:
     label: str
     scope: Subject
     reason: Reason
+    resource_id: str | None = None
 
     @property
     def permission(self) -> Permission:
@@ -66,17 +73,32 @@ class Observation:
         }
 
     def as_dict(self) -> dict[str, str]:
-        return {"label": self.label, "scope": self.scope.value, **self.annotations()}
+        row = {"label": self.label, "scope": self.scope.value}
+        if self.resource_id is None:
+            return {**row, **self.annotations()}
+        # Version 2 derives both verdicts from the reason, with no redundant claims.
+        return {**row, "id": self.resource_id, "reason": self.reason.value}
 
 
 @dataclass(frozen=True)
 class Report:
     items: tuple[Observation, ...]
     synthetic: bool = False
+    identity_space: str | None = None
+    collection: Collection = Collection.UNKNOWN
+    duplicates: int = 0
 
     def as_dict(self) -> dict[str, object]:
-        return {
+        data: dict[str, object] = {
             "format": "logondigest.audit/1",
             "synthetic": self.synthetic,
             "items": [item.as_dict() for item in self.items],
         }
+        if self.identity_space is not None:
+            data.update(
+                format="logondigest.audit/2",
+                identity_space=self.identity_space,
+                collection=self.collection.value,
+                duplicates=self.duplicates,
+            )
+        return data

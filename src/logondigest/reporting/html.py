@@ -5,7 +5,7 @@ from importlib.resources import files
 
 from .. import __version__
 from ..comparison import Counts, summarize
-from ..models import Confidence, Observation, Report, Subject
+from ..models import Collection, Confidence, Observation, Report, Subject
 from .labels import GUIDANCE, MESSAGES
 
 # Keep the three verdicts in the same order in the filters and reading guide.
@@ -116,6 +116,12 @@ def render(report: Report, lang: str = "en") -> str:
     coverage = counts.coverage if counts.total else text["unavailable"]
     if lang == "fr":
         coverage = coverage.replace(".", ",").replace("%", " %")
+    notices = []
+    if report.collection is not Collection.COMPLETE:
+        notices.append(text[report.collection.value])
+    if report.duplicates:
+        notices.append(text["duplicates"].format(count=report.duplicates))
+    notice = "".join(f'<p class="collection-note">{entry}</p>' for entry in notices)
     return f"""<!doctype html>
 <html lang="{lang}">
 <head>
@@ -146,7 +152,7 @@ def render(report: Report, lang: str = "en") -> str:
         <div class="filters"><h2>{text["items"]}</h2>{filters}</div>
         <section class="coverage">
           <h2>{text["coverage"]}</h2>
-          {_meter(counts, coverage, text["assessed"])}
+          {_meter(counts, escape(coverage), text["assessed"])}
           {measures}
         </section>
         <div class="version">LogonDigest <span>v{__version__}</span></div>
@@ -168,7 +174,7 @@ def render(report: Report, lang: str = "en") -> str:
           {_icon("chevron")}
         </label>
       </div>
-      <section id="results" class="ledger" aria-label="{text["items"]}" style="--digits:{len(str(counts.total))}">
+      {notice}<section id="results" class="ledger" aria-label="{text["items"]}" style="--digits:{len(str(counts.total))}">
         <div class="grid columns" aria-hidden="true">
           <span>#</span><span>{text["subject"]}</span><span>{text["type"]}</span>
           <span>{text["finding"]}</span><span>{text["confidence"]}</span>

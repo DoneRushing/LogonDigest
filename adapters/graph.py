@@ -2,11 +2,15 @@
 
 import hashlib
 import json
+import secrets
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
-from logondigest.models import Confidence, Observation, Reason, Report, Subject
+from logondigest.exceptions import AuditError
+from logondigest.models import Collection, Confidence, Observation, Reason, Report, Subject
 from logondigest.validation import assessment
 
+from .identity import pseudonym
 from .legacy import (
     PATH_ATTRS,
     SmbPool,
@@ -55,6 +59,28 @@ def matcher(sid, kind=None):
     return m
 
 
+def _canonical(value: str) -> str:
+    return unicodedata.normalize("NFC", value.strip()).casefold()
+
+
+def _object_records(objs):
+    """Count each subject once. Disagreeing snapshots cannot support an absence claim."""
+    by_id: dict[tuple[str, str], dict] = {}
+    conflicts: set[tuple[str, str]] = set()
+    for row in objs:
+        sid = sid_to_str(row.get("sid"))
+        dn = row.get("dn")
+        if not sid and not dn:
+            raise AuditError("Object without a reliable identity. Audit incomplete.")
+        key = ("sid", _canonical(sid)) if sid else ("dn", _canonical(dn))
+        if key in by_id:
+            if _one(by_id[key].get("sd")) != _one(row.get("sd")):
+                conflicts.add(key)
+        else:
+            by_id[key] = row
+    return by_id, conflicts
+
+
 def build_payload(
     objs,
     domain,
@@ -66,17 +92,22 @@ def build_payload(
     read_acls=True,
     threads=8,
     gpo_scripts=None,
+    identity_key=None,
 ):
     nodes, edges, seen = [], [], set()
     paths_seen = {}
     path_reasons = {}
     observations = []
-    name_to_sid = {}
-    for o in objs:
-        sam = (o.get("sam") or "").lower()
-        sid = sid_to_str(o.get("sid"))
-        if sam and sid:
-            name_to_sid[sam] = sid
+    # Only the source CLI persists a seed, and only for an explicitly requested audit.
+    seed = identity_key if identity_key is not None else secrets.token_bytes(32)
+    space = pseudonym(seed, "identity-space")
+    duplicates = 0
+    by_id, conflicts = _object_records(objs) if objects else ({}, {})
+    path_ids = {}
+
+    def record(scope, uid, reason):
+        label = ("Path " if scope is Subject.PATH else "Object ") + uid[:16]
+        observations.append(Observation(label, scope, reason, uid))
 
     def add_edge(edge):
         declaration = edge["kind"] == "LogonPath_UsedBy"
@@ -95,9 +126,14 @@ def build_payload(
 
     remote = []
 
-    def target_node(unc, source_attr, detail, dom, local):
-        key = nid("logonpath", unc)
+    def target_node(unc, source_attr, detail, dom, local, subject=""):
+        # A local declaration belongs to one source context, even for equal strings.
+        parts = [_canonical(unc)]
+        if local:
+            parts.extend((_canonical(dom), _canonical(subject)))
+        key = nid("logonpath", json.dumps(parts) if local else parts[0])
         if key not in paths_seen:
+            path_ids[key] = pseudonym(seed, "path", *parts)
             paths_seen[key] = {
                 "id": key,
                 "kinds": ["LogonPath_Target"],
@@ -121,11 +157,13 @@ def build_payload(
         for o in objs:
             sid = sid_to_str(o.get("sid"))
             if not sid:
+                if o.get("paths"):
+                    raise AuditError("Unattributable path reference. Audit incomplete.")
                 continue
             dom = o.get("domain") or domain
             for attr, value in (o.get("paths") or {}).items():
                 unc, local = normalize_unc(value, dom)
-                key = target_node(unc, attr, PATH_ATTRS[attr], dom, local)
+                key = target_node(unc, attr, PATH_ATTRS[attr], dom, local, sid)
                 add_edge(
                     {
                         "kind": "LogonPath_UsedBy",
@@ -159,7 +197,7 @@ def build_payload(
             with ThreadPoolExecutor(max_workers=max(1, threads)) as ex:
                 results = list(
                     ex.map(
-                        lambda item: (item[0], read_file_aces(item[1], creds, name_to_sid, pool)),
+                        lambda item: (item[0], read_file_aces(item[1], pool)),
                         remote,
                     )
                 )
@@ -195,26 +233,27 @@ def build_payload(
                     }
                 )
 
-    for number, (key, node) in enumerate(paths_seen.items(), 1):
-        observation = Observation(f"Path {number:04d}", Subject.PATH, path_reasons[key])
-        node["properties"].update(observation.annotations())
-        observations.append(observation)
+    for key, node in paths_seen.items():
+        record(Subject.PATH, path_ids[key], path_reasons[key])
+        node["properties"].update(observations[-1].annotations())
 
-    # ---- 4. ACL objet-level
     if objects:
-        for number, o in enumerate(objs, 1):
+        duplicates = len(objs) - len(by_id)
+        for obj_key, o in by_id.items():
+            uid = pseudonym(seed, "object", *obj_key)
             sid = sid_to_str(o.get("sid"))
-            label = f"Object {number:04d}"
-            if not sid or not o.get("sd"):
-                reason = Reason.MISSING if not o.get("sd") else Reason.PARTIAL
-                observations.append(Observation(label, Subject.OBJECT, reason))
+            if obj_key in conflicts or not sid:
+                record(Subject.OBJECT, uid, Reason.PARTIAL)
+                continue
+            if not o.get("sd"):
+                record(Subject.OBJECT, uid, Reason.MISSING)
                 continue
             try:
                 aces = parse_dacl(_one(o["sd"]))
             except ImportError:
                 raise
             except Exception:
-                observations.append(Observation(label, Subject.OBJECT, Reason.PARSE_ERROR))
+                record(Subject.OBJECT, uid, Reason.PARSE_ERROR)
                 continue
             candidates = [entry for entry in aces if bits(entry[2], AD_WRITE_MASKS)]
             reason = assessment(
@@ -225,7 +264,7 @@ def build_payload(
                     for asid, _, _, guid, _ in candidates
                 ),
             )
-            observations.append(Observation(label, Subject.OBJECT, reason))
+            record(Subject.OBJECT, uid, reason)
             if reason is not Reason.ALLOW:
                 continue
             for asid, allow, mask, obj_guid, inherited in aces:
@@ -271,4 +310,10 @@ def build_payload(
                     }
                 )
 
-    return {"graph": {"nodes": nodes, "edges": edges}}, Report(tuple(observations))
+    report = Report(
+        tuple(observations),
+        identity_space=space,
+        collection=Collection.COMPLETE,
+        duplicates=duplicates,
+    )
+    return {"graph": {"nodes": nodes, "edges": edges}}, report

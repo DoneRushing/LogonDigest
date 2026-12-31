@@ -1,10 +1,7 @@
 """Original source-only data adapters, isolated from the reporting wheel."""
 
 import contextlib
-import shutil
 import struct
-import subprocess
-import tempfile
 import threading
 import uuid
 
@@ -41,6 +38,8 @@ def sid_to_str(raw):
     if not raw or len(raw) < 8:
         return ""
     rev, count = raw[0], raw[1]
+    if len(raw) != 8 + count * 4:
+        return ""
     auth = int.from_bytes(raw[2:8], "big")
     subs = [
         int.from_bytes(raw[8 + i * 4 : 12 + i * 4], "little")
@@ -104,12 +103,14 @@ def discover_domain(dc):
     try:
         if not conn.bind():
             return None
-        conn.search(
+        ok = conn.search(
             search_base="",
             search_filter="(objectClass=*)",
             search_scope=BASE,
             attributes=["rootDomainNamingContext", "defaultNamingContext"],
         )
+        if not ok:
+            return None
         dn = ""
         if conn.entries:
             e = conn.entries[0]
@@ -130,6 +131,7 @@ def ldap_bind(dc, user, password, domain=""):
         authentication=NTLM,
         auto_bind=False,
         auto_referrals=False,
+        raise_exceptions=True,
         receive_timeout=20,
     )
     try:
@@ -146,7 +148,7 @@ def discover_contexts(conn):
     """rootDSE : contexte de nommage, configuration, domaine."""
     from ldap3 import BASE
 
-    conn.search(
+    ok = conn.search(
         search_base="",
         search_filter="(objectClass=*)",
         search_scope=BASE,
@@ -156,19 +158,41 @@ def discover_contexts(conn):
             "rootDomainNamingContext",
         ],
     )
-    if not conn.entries:
+    if not ok or not conn.entries:
         raise AuditError("Cannot read directory context.")
     e = conn.entries[0]
     base = str(e["defaultNamingContext"])
     cfg = str(e["configurationNamingContext"])
     root = str(e["rootDomainNamingContext"])
+    if not base or not cfg:
+        raise AuditError("Incomplete directory context.")
     return base, cfg, dn_to_domain(root or base)
+
+
+def _check_response(result, *, final=False):
+    if (
+        not isinstance(result, dict)
+        or type(result.get("result")) is not int
+        or result["result"] != 0
+        or result.get("referrals")
+    ):
+        raise AuditError("Incomplete directory response. No audit was exported.")
+    if final:
+        # A nonempty continuation cookie means that a page is still outstanding.
+        controls = result.get("controls", {})
+        if not isinstance(controls, dict):
+            raise AuditError("Incomplete paging controls. No audit was exported.")
+        if "1.2.840.113556.1.4.319" in controls:
+            page = controls["1.2.840.113556.1.4.319"]
+            values = page.get("value") if isinstance(page, dict) else None
+            if not isinstance(values, dict) or values.get("cookie") not in (b"", ""):
+                raise AuditError("Incomplete last page. No audit was exported.")
 
 
 def paged(conn, base, flt, attrs):
     from ldap3 import SUBTREE
 
-    return conn.extend.standard.paged_search(
+    pages = conn.extend.standard.paged_search(
         search_base=base,
         search_filter=flt,
         search_scope=SUBTREE,
@@ -176,6 +200,14 @@ def paged(conn, base, flt, attrs):
         paged_size=500,
         generator=True,
     )
+    # The iterator may return rows before an error, or no rows on a refused read.
+    # Do not let either case reach serialization as a successful collection.
+    for row in pages:
+        _check_response(conn.result)
+        if not isinstance(row, dict) or row.get("type") != "searchResEntry":
+            raise AuditError("Incomplete directory response. No audit was exported.")
+        yield row
+    _check_response(conn.result, final=True)
 
 
 def schema_base(cfg_nc):
@@ -198,8 +230,6 @@ def load_attribute_map(conn, cfg_nc):
     for e in paged(
         conn, base, "(objectClass=attributeSchema)", ["lDAPDisplayName", "schemaIDGUID"]
     ):
-        if e.get("type") != "searchResEntry":
-            continue
         a = e["attributes"]
         g, n = guid_to_str(a.get("schemaIDGUID")), _one(a.get("lDAPDisplayName"))
         if g and n:
@@ -212,8 +242,6 @@ def load_rights_map(conn, cfg_nc):
     base = rights_base(cfg_nc)
     out = {}
     for e in paged(conn, base, "(objectClass=controlAccessRight)", ["displayName", "rightsGuid"]):
-        if e.get("type") != "searchResEntry":
-            continue
         a = e["attributes"]
         g, n = _one(a.get("rightsGuid")), _one(a.get("displayName"))
         if g and n:
@@ -221,12 +249,10 @@ def load_rights_map(conn, cfg_nc):
     return out
 
 
-def collect_objects(conn, base_dn):
+def collect_objects(conn, base_dn, *, include_ldif=False):
     """Retourne (objets, dump LDIF)."""
     objs, ldif = [], []
     for e in paged(conn, base_dn, FILTER, ATTRS):
-        if e.get("type") != "searchResEntry":
-            continue
         a = e["attributes"]
         obj = {
             "dn": e["dn"],
@@ -236,6 +262,8 @@ def collect_objects(conn, base_dn):
             "paths": {k: _one(a.get(k)) for k in PATH_ATTRS if a.get(k)},
         }
         objs.append(obj)
+        if not include_ldif:
+            continue
         lines = [
             "dn: " + obj["dn"],
             "sAMAccountName: " + str(obj["sam"]),
@@ -250,42 +278,37 @@ def collect_objects(conn, base_dn):
 # ---------------------------------------------------------------- GPO
 
 
-def smb_read_text(pool, creds, unc, limit=1 << 20):
-    """Lit un fichier texte sur un partage (scripts.ini, psscripts.ini)."""
+def smb_read_text(pool, unc, limit=1 << 20):
+    """Missing optional files are distinct from a failed or truncated read."""
     host, share, path = split_unc(unc)
-    if not host or not share:
-        return None
-    targets = [host] if host.lower() == "localhost" else [host, creds["dc"]]
-    for target in targets:
-        conn = None
-        try:
-            if pool is not None:
-                conn = pool.conn(target)
-            else:
-                from impacket.smbconnection import SMBConnection
+    if not host or not share or not path:
+        raise AuditError("Incomplete policy reference.")
+    data = bytearray()
 
-                conn = SMBConnection(target, target, sess_port=445, timeout=8)
-                conn.login(
-                    creds["user"],
-                    creds["password"],
-                    creds["domain"],
-                    creds["lmhash"],
-                    creds["nthash"],
-                )
-            chunks: list[bytes] = []
-            conn.getFile(share, path, chunks.append)
-            if pool is None:
-                conn.logoff()
-            data = b"".join(chunks)[:limit]
-            if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
-                return data.decode("utf-16", errors="ignore")
-            return data.decode("utf-8", errors="ignore")
-        except Exception:
-            if pool is None and conn is not None:
-                with contextlib.suppress(Exception):
-                    conn.close()
-            continue
-    return None
+    def append(block):
+        if len(data) + len(block) > limit:
+            raise AuditError("Policy file exceeds the review limit.")
+        data.extend(block)
+
+    try:
+        conn = pool.conn(host)
+        try:
+            conn.getFile(share, path, append)
+        except FileNotFoundError:
+            if data:
+                raise AuditError("Interrupted policy read.") from None
+            return None
+        except Exception as exc:
+            status = getattr(exc, "getErrorCode", None)
+            if not data and callable(status) and status() in {0xC0000034, 0xC000003A}:
+                return None
+            raise
+        encoding = "utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
+        return data.decode(encoding)
+    except AuditError:
+        raise
+    except Exception:
+        raise AuditError("Incomplete policy read. No audit was exported.") from None
 
 
 def parse_scripts_ini(text):
@@ -303,17 +326,15 @@ def parse_scripts_ini(text):
     return out
 
 
-def collect_gpo_scripts(conn, base_dn, creds, pool):
+def collect_gpo_scripts(conn, base_dn, pool):
     """Scripts de logon/startup appliques par GPO, resolus en UNC."""
     found = []
     attrs = ["displayName", "gPCFileSysPath", "objectGUID", "nTSecurityDescriptor"]
     for e in paged(conn, base_dn, "(objectClass=groupPolicyContainer)", attrs):
-        if e.get("type") != "searchResEntry":
-            continue
         a = e["attributes"]
         sysvol = _one(a.get("gPCFileSysPath")).rstrip("\\")
         if not sysvol:
-            continue
+            raise AuditError("Missing policy reference.")
         guid = guid_to_str(a.get("objectGUID"))
         name = _one(a.get("displayName"))
         for kind, sub, ini in (
@@ -323,7 +344,7 @@ def collect_gpo_scripts(conn, base_dn, creds, pool):
             ("startup", "\\Machine\\Scripts\\Startup", "psscripts.ini"),
         ):
             base = sysvol + sub
-            text = smb_read_text(pool, creds, base + "\\" + ini)
+            text = smb_read_text(pool, base + "\\" + ini)
             if not text:
                 continue
             for script in parse_scripts_ini(text):
@@ -380,126 +401,6 @@ def parse_dacl(raw):
     return out
 
 
-WELL_KNOWN_PRINCIPALS = {
-    "everyone": "S-1-1-0",
-    "nt authority\\authenticated users": "S-1-5-11",
-    "nt authority\\system": "S-1-5-18",
-    "nt authority\\service": "S-1-5-6",
-    "nt authority\\local service": "S-1-5-19",
-    "nt authority\\network service": "S-1-5-20",
-    "nt authority\\network": "S-1-5-2",
-    "nt authority\\anonymous logon": "S-1-5-7",
-    "builtin\\administrators": "S-1-5-32-544",
-    "builtin\\users": "S-1-5-32-545",
-    "builtin\\guests": "S-1-5-32-546",
-    "builtin\\account operators": "S-1-5-32-548",
-    "builtin\\server operators": "S-1-5-32-549",
-    "builtin\\print operators": "S-1-5-32-550",
-    "builtin\\backup operators": "S-1-5-32-551",
-    "creator owner": "S-1-3-0",
-    "creator group": "S-1-3-1",
-    "owner rights": "S-1-3-4",
-}
-
-RIGHT_WORDS = {
-    "FULL": 0x10000000,
-    "ALL": 0x10000000,
-    "WRITE": 0x40000000,
-    "CHANGE": 0x40000000,
-    "MODIFY": 0x40000000,
-    "READ": 0x00000001,
-    "EXECUTE": 0x00000001,
-    "NONE": 0,
-}
-
-
-def aces_via_smbcacls(host, share, path, creds, resolve=None):
-    """Repli quand QUERY_INFO renvoie un descripteur vide.
-
-    Certains serveurs (observed: Server 2019) renvoient un SD sans DACL a
-    impacket alors que le client Samba lit l'ACL reelle du meme fichier.
-    """
-    exe = shutil.which("smbcacls")
-    if not exe:
-        return None, "smbcacls absent, repli indisponible"
-    try:
-        with tempfile.TemporaryDirectory() as private_dir:
-            with tempfile.NamedTemporaryFile(
-                "w", dir=private_dir, delete=False, suffix=".cred"
-            ) as cred:
-                cred.write(
-                    "username = {}\\{}\npassword = {}\ndomain = {}\n".format(
-                        creds["domain"], creds["user"], creds["password"], creds["domain"]
-                    )
-                )
-            out = subprocess.run(
-                [exe, f"//{host}/{share}", path, "-A", cred.name],
-                capture_output=True,
-                text=True,
-                timeout=30,
-            )
-            if out.returncode:
-                return None, "unreadable"
-            text = out.stdout or ""
-    except Exception:
-        return None, "unreadable"
-
-    if "ACL:" not in text:
-        tail = (text.strip().splitlines() or ["smbcacls: aucun ACL"])[-1]
-        return None, tail[:160]
-
-    aces, unresolved = [], set()
-    for line in text.splitlines():
-        if not line.startswith("ACL:"):
-            continue
-        principal, _, body = line[4:].partition(":")
-        parts = body.split("/")
-        if len(parts) != 3 or parts[0].upper() not in ("ALLOWED", "DENIED"):
-            return None, "incomplete"
-        verdict = parts[0].upper()
-        flags = parts[1].upper() if len(parts) > 1 else ""
-        raw_rights = parts[2] if len(parts) > 2 else "0"
-        flag_names = set(flags.split("|"))
-        if flags.lower().startswith("0x") or flags.isdecimal():
-            try:
-                flag_bits = int(flags, 16 if flags.lower().startswith("0x") else 10)
-            except ValueError:
-                return None, "incomplete"
-            if flag_bits & 0x08:
-                continue
-            was_inherited = inherited(flag_bits)
-        elif flag_names <= {"", "CI", "OI", "IO", "NP", "I", "ID"}:
-            if "IO" in flag_names:
-                continue
-            was_inherited = bool(flag_names & {"I", "ID"})
-        else:
-            return None, "incomplete"
-        allow = verdict.startswith("ALLOW")
-        word = RIGHT_WORDS.get(raw_rights.upper())
-        if word is not None:
-            mask = word
-        else:
-            try:
-                mask = (
-                    int(raw_rights, 16) if raw_rights.lower().startswith("0x") else int(raw_rights)
-                )
-            except ValueError:
-                return None, "incomplete"
-        low = principal.lower()
-        sid = WELL_KNOWN_PRINCIPALS.get(low)
-        if sid is None and resolve:
-            name = principal.split("\\")[-1].lower()
-            sid = resolve.get(name) or resolve.get(low)
-        if not sid:
-            unresolved.add(principal)
-            continue
-        aces.append((sid, allow, mask, "", was_inherited))
-
-    if unresolved:
-        return None, "principaux non resolus: {}".format(", ".join(sorted(unresolved))[:120])
-    return aces, None
-
-
 class SmbPool:
     """Une connexion SMB par (hote, thread), reutilisee pour tous les chemins.
 
@@ -512,7 +413,6 @@ class SmbPool:
         self.local = threading.local()
         self.lock = threading.Lock()
         self.all = []
-        self.opened = 0
 
     def conn(self, host):
         cache = getattr(self.local, "conns", None)
@@ -525,94 +425,60 @@ class SmbPool:
         from impacket.smbconnection import SMBConnection
 
         conn = SMBConnection(host, host, sess_port=445, timeout=8)
-        conn.login(
-            self.creds["user"],
-            self.creds["password"],
-            self.creds["domain"],
-            self.creds["lmhash"],
-            self.creds["nthash"],
-        )
+        try:
+            conn.login(self.creds["user"], self.creds["password"], self.creds["domain"])
+        except Exception:
+            with contextlib.suppress(Exception):
+                conn.close()
+            raise AuditError("File session unavailable.") from None
         cache[host] = conn
         with self.lock:
             self.all.append(conn)
-            self.opened += 1
         return conn
-
-    def drop(self, host):
-        cache = getattr(self.local, "conns", None) or {}
-        conn = cache.pop(host, None)
-        if conn is not None:
-            with contextlib.suppress(Exception):
-                conn.close()
 
     def close(self):
         for conn in self.all:
             with contextlib.suppress(Exception):
                 conn.logoff()
+            with contextlib.suppress(Exception):
+                conn.close()
         self.all = []
+        self.local = threading.local()
+        self.creds = {}
 
 
-def read_file_aces(unc, creds, resolve=None, pool=None):
+def read_file_aces(unc, pool):
+    """An unreadable ACL stays unknown. Never change host or call an external client."""
     from impacket import smb3
 
     host, share, path = split_unc(unc)
     if not host or not share:
-        return None, "UNC invalide"
-    targets = [host] if host.lower() in ("localhost",) else [host, creds["dc"]]
-    last = ""
-    for target in targets:
-        conn = None
+        return None, "invalid reference"
+    try:
+        conn = pool.conn(host)
+        tid = conn.connectTree(share)
         try:
-            if pool is not None:
-                conn = pool.conn(target)
-            else:
-                from impacket.smbconnection import SMBConnection
-
-                conn = SMBConnection(target, target, sess_port=445, timeout=8)
-                conn.login(
-                    creds["user"],
-                    creds["password"],
-                    creds["domain"],
-                    creds["lmhash"],
-                    creds["nthash"],
-                )
-            tid = conn.connectTree(share)
-            raw, last_err = None, ""
-            # un fichier et un repertoire ne s'ouvrent pas avec les memes options
             for creation_option in (0x00000040, 0x00000001):
                 try:
                     fid = conn.openFile(
                         tid, path, desiredAccess=0x00020000, creationOption=creation_option
                     )
-                    raw = conn.getSMBServer().queryInfo(
-                        tid, fid, infoType=smb3.SMB2_0_INFO_SECURITY, fileInfoClass=0
-                    )
-                    break
+                    try:
+                        raw = conn.getSMBServer().queryInfo(
+                            tid, fid, infoType=smb3.SMB2_0_INFO_SECURITY, fileInfoClass=0
+                        )
+                    finally:
+                        conn.closeFile(tid, fid)
+                    return parse_dacl(raw), None
+                except ImportError:
+                    raise
                 except Exception as exc:
-                    last_err = str(exc)
                     if "0xc00000ba" not in str(exc):
                         break
-            conn.disconnectTree(tid)
-            if pool is None:
-                conn.logoff()
-            if raw is None:
-                last = f"{target}: {last_err}"
-                continue
-            if len(raw) < 20:
-                return None, "invalid descriptor"
-            if not dacl_present(raw):
-                # SD vide : le serveur n'a pas renvoye de DACL. Ne pas le lire
-                # comme "personne ne peut ecrire" ; tenter le repli Samba.
-                fb, ferr = aces_via_smbcacls(target, share, path, creds, resolve)
-                if fb is not None:
-                    return fb, None
-                last = f"{target}: SD vide (aucun DACL renvoye ; {ferr})"
-                continue
-            return parse_dacl(raw), None
-        except Exception as exc:
-            last = f"{target}: {exc}"
         finally:
-            if conn is not None and pool is None:
-                with contextlib.suppress(Exception):
-                    conn.close()
-    return None, last
+            conn.disconnectTree(tid)
+    except (ImportError, AuditError):
+        raise
+    except Exception:
+        return None, "unreadable"
+    return None, "unreadable"

@@ -22,7 +22,16 @@ exports/
 payload*.json
 audit*.json
 report*.html
+access-review.html
+*.pages/
+tracking*.json
+comparison*.json
+comparison*.html
+!schema/audit.schema.json
 !examples/payload.json
 !examples/audit.json
+!examples/audit-after.json
+!examples/tracking.json
+!examples/comparison.html
 !examples/report.html
 !examples/report-fr.html

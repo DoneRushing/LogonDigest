@@ -4,9 +4,9 @@
 [![Offline package coverage target 95%](https://img.shields.io/badge/offline_coverage_target-95%25-197555)](docs/development.md#verification)
 [![MIT license](https://img.shields.io/badge/license-MIT-334956)](LICENSE)
 
-[Report preview](#report-preview) · [Sample HTML](examples/report.html) · [Evidence and limitations](docs/evidence.md) · [Changes](CHANGELOG.md) · [French guide](docs/fr.md)
+[Report preview](#report-preview) · [Compare audits](#compare-audits) · [Evidence and limitations](docs/evidence.md) · [Releases](https://github.com/DoneRushing/LogonDigest/releases) · [French guide](docs/fr.md)
 
-**LogonDigest** helps administrators review permissions on Active Directory objects and paths referenced at sign-in. It distinguishes an observed allow entry from an incomplete check. Reports work offline in a browser and include a suggested review step for each observation.
+Review Active Directory permissions and sign-in paths in offline HTML reports. Explore fictional examples and see which findings need further verification.
 
 > [!IMPORTANT]
 > **Intended use and responsibility**
@@ -37,7 +37,8 @@ Open the [sample HTML report](examples/report.html) on GitHub, choose **Download
 
 ```sh
 pipx install .
-logondigest demo --json audit-demo.json --html report-demo.html
+mkdir -p exports
+logondigest demo --json exports/audit.json --after-json exports/audit-after.json --html exports/report.html
 ```
 
 ```text
@@ -45,15 +46,37 @@ logondigest demo --json audit-demo.json --html report-demo.html
 Coverage 9/12 (75.0%)
 ```
 
-The HTML contains no scripts, telemetry, external fonts or API calls. Filter counts reflect the selected resource type. Coverage and printed reports always include all observations. Treat the entire file as sensitive when working with real data and choose fresh file names for each export.
+The HTML contains no scripts, telemetry, external fonts or API calls. Filter counts reflect the selected resource type. Coverage always applies to the whole audit. Choose a trusted private directory and fresh file names for each export.
 
 To validate an existing [audit file](examples/audit.json) and generate an English report, run the following command.
 
 ```sh
-logondigest report examples/audit.json --html access-review.html
+logondigest report exports/audit.json --html exports/access-review.html
 ```
 
 English is the default. Add `--lang fr` for a [French report](examples/report-fr.html). Imported resource names stay exactly as supplied.
+
+## Compare audits
+
+The [second fictional audit](examples/audit-after.json) reverses the order, introduces a new resource and changes three findings. Compare the two files from the demo and start a local review register.
+
+```sh
+logondigest compare exports/audit.json exports/audit-after.json \
+  --html exports/comparison.html --json exports/comparison.json \
+  --save-tracking exports/tracking.json
+```
+
+[![Comparison of two fictional audits with the review owner, justification and next review date](docs/assets/comparison.png)](examples/comparison.html)
+
+**Studio shared folder** needs confirmation because its matching allow entry disappeared. **Printing service** is unverifiable because its ACL became unreadable. **Editorial team** is missing from the later audit, so the review scope needs checking. Eight resources have unchanged evidence.
+
+The screenshot uses the [sample decisions](examples/tracking.json). Use [`logondigest track`](docs/comparison.md) to assign an owner, record a decision and schedule the next review. Decisions never change the evidence. Comparison requires complete v2 audits created with the same identity key. Legacy reports remain readable.
+
+## Large reports
+
+Through **10,000 observations**, a report stays in a single HTML file. The standard audit prints every finding, even when filtered. Above that threshold, open the summary and select a reason to browse up to 250 findings per detail page. Copy the HTML file and its `.pages/` folder together, keeping both names unchanged. Printing covers the current page only.
+
+Comparisons use the same threshold on the union of resource IDs and group the pages by change. Everything works offline. Treat the entire export, including the detail pages and tracking files, as sensitive.
 
 ## Reading a result
 
@@ -78,28 +101,24 @@ The [LogonPath schema](schema/schema.json) marks all five relationship kinds as 
 | Component | Support or verification |
 | --- | --- |
 | Reporting CLI | Python 3.10–3.14 on Linux. No third-party runtime packages |
-| Browser | Standalone HTML tested in Chromium, Firefox and WebKit with JavaScript disabled. The type filter uses CSS `:has()`. Older browsers retain confidence filters |
-| Report input | `logondigest.audit/1` UTF-8 JSON, up to 16 MiB. OpenGraph and LDIF are separate formats |
+| Browser | Chromium, Firefox and WebKit with JavaScript disabled. The single-file type filter uses CSS `:has()` |
+| [Audit JSON](schema/audit.schema.json) | UTF-8, up to 16 MiB on import and export. Read v1 and v2, compare only complete v2 pairs |
+| [Follow-up](docs/comparison.md) | `logondigest.tracking/1` stores decisions separately. `logondigest.comparison/1` contains evidence changes only |
 | Source checkout | `logondigest.py` delegates to `adapters/`. The original directory and file integrations remain source-only |
 | Directory transport | Verified LDAPS only, no automatic downgrade or referral chasing |
 | Optional API | Verified HTTPS only, no redirects. Response handling tested with mocks |
 | BloodHound | CE 9.11.2 frontend rendering verified with fictional fixtures. Live ingestion and directory compatibility remain unverified |
 
-The wheel installs `demo` and `report`. The source adapter's optional `--audit FILE` writes the local input for `report` alongside its separate OpenGraph export. The `--no-acl` boundary excludes SMB, including policy script reads. Directory operations can still occur. See [security and data handling](SECURITY.md) before handling real data.
+The wheel installs `demo`, `report`, `compare` and `track`. With the source adapter, `--audit FILE` alone writes a pseudonymous audit. A separate graph then requires explicit `--out`. Credentials use masked prompts. The `--no-acl` boundary excludes SMB, including policy script reads. Directory operations can still occur. See [security and data handling](SECURITY.md) before handling real data.
 
 ## Development
 
 ```sh
 python -m pip install ".[dev]"
-ruff check .
-ruff format --check .
-mypy
-python -m pytest --cov --cov-report=term-missing --cov-fail-under=60
-python -m coverage report --include='src/logondigest/*' --fail-under=95
-python -m build
+python tools/verify.py
 ```
 
-Run these checks locally. The first coverage threshold covers the package and source adapters. The second covers only the offline package. See the [release checklist](docs/development.md).
+Install the development dependencies once in a virtual environment. `python tools/verify.py` runs linting, formatting, type checks, tests, coverage gates, the package build and a clean installation check locally. See the [release checklist](docs/development.md).
 
 ## License
 
