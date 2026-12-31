@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LogonDigest · Access review</title>
+<style>* {box-sizing:border-box}
+:root {
+  --ink:#142e2b; --muted:#516864; --rule:#d8e2de; --mint:#81edba;
+  background:#f4f7f5; color:var(--ink);
+  font:15px/1.5 "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+body {margin:0}
+.wrap {width:min(1120px,92%); margin:auto}
+.line,.brand,.scope-totals,.category,.stamp,.status {display:flex; align-items:center}
+.line,.scope-totals {justify-content:space-between}
+header {border-bottom:1px solid var(--rule); background:#fff}
+header .line {min-height:74px}
+.brand {font-size:21px; font-weight:700; letter-spacing:-.9px; gap:10px}
+.brand svg {width:39px; height:39px}
+.stamp,.eyebrow,.columns,.index,footer {font:12px/1.5 ui-monospace,"Liberation Mono",monospace}
+.stamp,.eyebrow,.columns {text-transform:uppercase; letter-spacing:1.15px}
+.stamp {background:#f1f5f2; padding:6px 12px; border-radius:20px; font-weight:bold; font-size:11px}
+.stamp:before,.status:before,.stat .category:before {
+  content:""; display:inline-block; width:8px; height:8px; flex:none;
+  background:var(--accent,#19765d); border-radius:50%; margin-right:8px;
+}
+.intro {padding:40px 0 29px}
+.eyebrow {color:#217254; font-weight:bold; font-size:12px}
+h1,h2,p {margin:0}
+h1 {font-size:clamp(34px,4vw,48px); letter-spacing:-2px; line-height:1.1; margin:9px 0 11px}
+p,footer,.index,.scope,.columns,.stat>span:last-child {color:var(--muted)}
+.summary,.table {background:white; border:1px solid var(--rule); border-radius:16px; overflow:hidden}
+.summary {display:grid; grid-template-columns:1.35fr 1.15fr 1fr 1fr}
+.coverage {background:#133b38; color:white; padding:25px 28px}
+.category {font-size:16px; font-weight:600; letter-spacing:-.25px}
+.rate,.stat strong {display:block; font-size:44px; font-weight:600; letter-spacing:-1.6px; line-height:1.1}
+.rate {display:flex; align-items:baseline; gap:13px; flex-wrap:wrap; margin-top:7px; color:var(--mint)}
+.rate small {font-size:14px; letter-spacing:0; color:white; font-weight:500}
+progress {height:6px; background:#43625b; width:100%; vertical-align:middle; border-radius:4px; border:0; overflow:hidden; appearance:none}
+progress::-webkit-progress-bar {background:#43625b}
+progress::-webkit-progress-value {background:var(--mint)}
+progress::-moz-progress-bar {background:var(--mint)}
+.scope-totals {margin-top:8px; font-size:13px; color:#d5e6e1; gap:12px; flex-wrap:wrap}
+.scope-totals b {color:white}
+.confirmed {--accent:#18805b; --text:#125d42; --light:#e2f5ea}
+.potential {--accent:#cf790d; --text:#864707; --light:#fff1d8}
+.indeterminate {--accent:#657386; --text:#47546a; --light:#edf0f5}
+.stat {margin:26px 0; padding:0 12px 0 27px; display:flex; flex-direction:column; justify-content:flex-start}
+.stat+.stat {border-left:1px solid var(--rule)}
+.stat strong {margin:10px 0 15px; color:var(--text)}
+.stat>span:last-child {font-size:14px}
+.review {position:relative; margin:42px 0 30px}
+h2 {font-size:25px; letter-spacing:-.8px; line-height:38px}
+fieldset {margin:0; padding:0; border:0; text-align:right; min-width:0}
+legend,input {position:absolute; left:0; margin:0; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+label {
+  display:inline-flex; align-items:center; gap:7px; cursor:pointer; padding:7px 13px;
+  border-radius:22px; color:#405855; font-weight:600; font-size:14px; margin:2px;
+}
+label span {font-weight:400; font-size:13px}
+label:hover {background:#e5eee9}
+input:checked+label {background:var(--ink); color:#fff}
+input:focus-visible+label,summary:focus-visible {outline:3px solid #16805a; outline-offset:2px}
+.table {text-align:left; margin-top:17px}
+.grid {display:grid; grid-template-columns:36px minmax(0,1.3fr) .55fr 1.4fr .85fr 14px; gap:14px; padding:15px 24px; align-items:center}
+.columns {font-size:11px; font-weight:700; padding-block:14px; background:#edf2ef}
+details {border-top:1px solid #e6ece9; break-inside:avoid}
+summary {cursor:pointer; list-style:none; font-size:14px}
+summary strong,.finding {overflow-wrap:anywhere}
+summary::-webkit-details-marker {display:none}
+summary:hover,details[open] {background:#f8fbf9}
+.status {justify-self:start; background:var(--light); color:var(--text); padding:4px 11px; border-radius:6px; font-size:13px; font-weight:600}
+.status:before {width:7px; height:7px}
+.arrow {width:8px; height:8px; border-right:1.6px solid; border-bottom:1.6px solid; transform:rotate(45deg); margin:-4px 0 0 2px}
+[open] .arrow {transform:rotate(225deg); margin-top:4px}
+.action {margin:0 24px 20px 74px; padding:10px 16px; background:var(--light); border-left:3px solid var(--accent); font-size:14px}
+.action b {display:block; color:var(--text)}
+.empty {display:none; padding:20px 24px}
+.columns+.empty {display:block}
+#confirmed:checked~.table details:not(.confirmed),
+#potential:checked~.table details:not(.potential),
+#indeterminate:checked~.table details:not(.indeterminate) {display:none}
+#confirmed:checked~.table:not(:has(.confirmed)) .empty,
+#potential:checked~.table:not(:has(.potential)) .empty,
+#indeterminate:checked~.table:not(:has(.indeterminate)) .empty {display:block}
+footer {padding-bottom:30px}
+@media(min-width:950px) {fieldset {margin-top:-40px}}
+@media(max-width:949px) {
+  .summary {grid-template-columns:1fr 1fr}
+  .stat {padding:0 20px; margin:18px 0}
+  .stat:nth-child(3) {border:0}
+  .coverage {padding:18px 20px}
+  fieldset {text-align:left; margin-top:12px}
+  .grid {padding-inline:15px; grid-template-columns:18px 1.1fr .46fr 1.3fr .8fr 10px; gap:10px}
+  .action {margin-inline:42px 15px}
+}
+@media(max-width:740px) {
+  .brand {font-size:17px; gap:7px}
+  .brand svg {width:31px; height:31px}
+  .stamp {letter-spacing:.3px; font-size:10px; padding:6px 8px}
+  .intro {padding:26px 0 20px}
+  .summary {grid-template-columns:1fr 1fr 1fr}
+  .coverage {grid-column:1/-1}
+  .category {font-size:13px}
+  .stat {padding:0 9px; align-items:center}
+  .stat strong {font-size:33px}
+  .stat>span:last-child {font-size:12px; text-align:center}
+  .stat:nth-child(3) {border-left:1px solid var(--rule)}
+  .stat .category:before,.columns,.index {display:none}
+  .review {margin-top:28px}
+  label {font-size:13px; padding:6px 9px; width:calc(50% - 5px); justify-content:center}
+  .grid:not(.columns) {grid-template-columns:minmax(0,1fr) auto 10px; gap:5px 12px}
+  .scope {grid-row:2; font-size:12px}
+  .finding {grid-row:3; grid-column:1/4; color:var(--muted)}
+  .status {font-size:12px; padding:4px 7px}
+  .action {margin:0 15px 15px}
+  footer {font-size:10px}
+}
+@media(max-width:380px) {
+  .summary {display:block}
+  .stat {flex-direction:row; flex-wrap:wrap; margin:12px 0; padding:0 16px; gap:3px}
+  .stat strong {font-size:22px; margin:0}
+  .stat>span:last-child {width:100%; text-align:left}
+  .stamp:before {display:none}
+}
+@media print {
+  :root {background:white; font-size:12px}
+  header,.summary,.coverage,.status {print-color-adjust:exact}
+  .wrap {width:100%}
+  fieldset {margin-top:0}
+  input,label,.arrow {display:none}
+  .table {overflow:visible}
+  .table details {display:block!important}
+  .table:has(details) .empty {display:none!important}
+  summary {cursor:initial}
+  .action {margin-bottom:8px}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap line">
+  <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+  <rect x="1" y="1" width="62" height="62" rx="16" fill="#133b38"/>
+  <path d="M17 15v31h15a15.5 15.5 0 0 0 0-31h-4" stroke="#77e6ba" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="m26 31 4 4 8-9" stroke="#fff9ed" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>
+LogonDigest</div>
+  <div class="stamp">Synthetic data</div>
+</div></header>
+<main class="wrap">
+  <div class="intro"><span class="eyebrow">Directory permissions</span>
+    <h1>Access review</h1>
+    <p>The review covers matching ACL entries. Effective access requires a separate check.</p>
+  </div>
+  <section class="summary" aria-label="Review coverage">
+    <div class="coverage"><span class="category">Review coverage</span>
+      <div class="rate">75.0%<small>9/12</small></div>
+      <div aria-hidden="true"><progress value="9" max="12"></progress></div>
+      <div class="scope-totals"><span>Paths <b>3/6</b></span><span>Objects <b>6/6</b></span></div>
+    </div><div class="stat confirmed"><span class="category">Confirmed</span><strong>6</strong><span>No matching allow entry</span></div><div class="stat potential"><span class="category">Potential</span><strong>3</strong><span>Access needs validation</span></div><div class="stat indeterminate"><span class="category">Indeterminate</span><strong>3</strong><span>Evidence is insufficient</span></div>
+  </section>
+  <section class="review">
+    <h2>Observations</h2>
+    <fieldset><legend>Filter by confidence</legend>
+      <input type="radio" name="filter" id="all" checked><label for="all">All <span>12</span></label><input type="radio" name="filter" id="confirmed"><label for="confirmed">Confirmed <span>6</span></label><input type="radio" name="filter" id="potential"><label for="potential">Potential <span>3</span></label><input type="radio" name="filter" id="indeterminate"><label for="indeterminate">Indeterminate <span>3</span></label>
+      <div class="table">
+        <div class="grid columns" aria-hidden="true">
+          <span>#</span><span>Subject</span><span>Type</span>
+          <span>Evidence</span><span>Confidence</span>
+        </div>
+        <details class="potential">
+    <summary class="grid">
+      <span class="index">01</span>
+      <strong>Studio shared folder</strong>
+      <span class="scope">Path</span>
+      <span class="finding">Allow entry observed</span>
+      <span class="status">Potential</span>
+      <span class="arrow" aria-hidden="true"></span>
+    </summary>
+    <div class="action"><b>Review step</b> Ask the owner to confirm effective access and business need.</div>
+    </details><details class="indeterminate">
+    <summary class="grid">
+      <span class="index">02</span>
+      <strong>Studio profile</strong>
+      <span class="scope">Path</span>
+      <span class="finding">ACL unavailable</span>
+      <span class="status">Indeterminate</span>
+      <span class="arrow" aria-hidden="true"></span>
+    </summary>
+    <div class="action"><b>Review step</b> Record the gap and ask the owner for a verified access review.</div>
+    </details><details class="confirmed">
+    <summary class="grid">
+      <span class="index">03</span>
+      <strong>Design archive</strong>
+      <span class="scope">Path</span>
+      <span class="finding">No matching allow entry</span>
+      <span class="status">Confirmed</span>
+      <span class="arrow" aria-hidden="true"></span>
+    </summary>
+    <div class="action"><b>Review step</b> Keep this result scoped to the reviewed ACL. Other access may exist.</div>
+    </details><details class="potential">
+    <summary class="grid">
+      <span class="index">04</span>
+      <strong>Printing service</strong>
+      <span class="scope">Object</span>
+      <span class="finding">Allow entry observed</span>
+      <span class="status">Potential</span>
+      <span class="arrow" aria-hidden="true"></span>
+    </summary>
+    <div class="action"><b>Review step</b> Ask the owner to confirm effective access and business need.</div>
+    </details><details class="indeterminate">
+    <summary class="grid">
+      <span class="index">05</span>
+      <strong>Finance records</strong>
+      <span class="scope">Path</span>
+      <span class="finding">Allow and deny entries</span>
+      <span class="status">Indeterminate</span>
+      <span class="arrow" aria-hidden="true"></span>
+    </summary>
+    <div class="action"><b>Review step</b> Have the owner review restrictions and group membership.</div>
+    </details><details class="confirmed">
+    <summary class="grid">
+      <span class="index">06</span>
+      <strong>Operations team</strong>
+      <span class="scope">Object</span>
+      <span class="finding">No matching allow entry</span>
+      <span class="status">Confirmed</span>
+      <span class="arrow" aria-hidden="true"></span>
+    </summary>
+    <div class="action"><b>Review step</b> Keep this result scoped to the reviewed ACL. Other access may exist.</div>
+    </details><details class="potential">
+    <summary class="grid">
+      <span class="index">07</span>
+      <strong>Editorial team</strong>
+      <span class="scope">Object</span>
+      <span class="finding">Allow entry observed</span>
+      <span class="status">Potential</span>
+      <span class="arrow" aria-hidden="true"></span>
+    </summary>
+    <div class="action"><b>Review step</b> Ask the owner to confirm effective access and business need.</div>
+    </details><details class="confirmed">
+    <summary class="grid">
+      <span class="index">08</span>
+      <strong>Production profile</strong>
+      <span class="scope">Path</span>
+      <span class="finding">No matching allow entry</span>
+      <span class="status">Confirmed</span>
+      <span class="arrow" aria-hidden="true"></span>
+    </summary>
+    <div class="action"><b>Review step</b> Keep this result scoped to the reviewed ACL. Other access may exist.</div>
+    </details><details class="indeterminate">
+    <summary class="grid">
+      <span class="index">09</span>
+      <strong>Research archive</strong>
+      <span class="scope">Path</span>
+      <span class="finding">Local path only</span>
+      <span class="status">Indeterminate</span>
+      <span class="arrow" aria-hidden="true"></span>
+    </summary>
+    <div class="action"><b>Review step</b> Ask the endpoint owner to review local permissions.</div>
+    </details><details class="confirmed">
+    <summary class="grid">
+      <span class="index">10</span>
+      <strong>Guest services</strong>
+      <span class="scope">Object</span>
+      <span class="finding">No matching allow entry</span>
+      <span class="status">Confirmed</span>
+      <span class="arrow" aria-hidden="true"></span>
+    </summary>
+    <div class="action"><b>Review step</b> Keep this result scoped to the reviewed ACL. Other access may exist.</div>
+    </details><details class="confirmed">
+    <summary class="grid">
+      <span class="index">11</span>
+      <strong>Studio laptops</strong>
+      <span class="scope">Object</span>
+      <span class="finding">No matching allow entry</span>
+      <span class="status">Confirmed</span>
+      <span class="arrow" aria-hidden="true"></span>
+    </summary>
+    <div class="action"><b>Review step</b> Keep this result scoped to the reviewed ACL. Other access may exist.</div>
+    </details><details class="confirmed">
+    <summary class="grid">
+      <span class="index">12</span>
+      <strong>Library group</strong>
+      <span class="scope">Object</span>
+      <span class="finding">No matching allow entry</span>
+      <span class="status">Confirmed</span>
+      <span class="arrow" aria-hidden="true"></span>
+    </summary>
+    <div class="action"><b>Review step</b> Keep this result scoped to the reviewed ACL. Other access may exist.</div>
+    </details>
+        <p class="empty">No matching observations.</p>
+      </div>
+    </fieldset>
+  </section>
+</main>
+<footer class="wrap line"><span>LogonDigest · v0.2.0</span><span>Generated locally</span></footer>
+</body></html>

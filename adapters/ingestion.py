@@ -70,12 +70,12 @@ def bh_install_schema(base: str, token: str, schema_path: Path) -> None:
 def multipart(name: str, data: bytes, ctype: str) -> tuple[bytes, str]:
     if any(c in name for c in '"\r\n'):
         raise IngestionError("Invalid archive name.")
-    boundary = "----logondigest%d" % int(time.time() * 1000)
+    boundary = f"----logondigest{int(time.time() * 1000)}"
     head = (
-        '--%s\r\nContent-Disposition: form-data; name="file"; filename="%s"\r\n'
-        "Content-Type: %s\r\n\r\n" % (boundary, name, ctype)
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
+        f"Content-Type: {ctype}\r\n\r\n"
     ).encode()
-    tail = ("\r\n--%s--\r\n" % boundary).encode()
+    tail = (f"\r\n--{boundary}--\r\n").encode()
     return head + data + tail, "multipart/form-data; boundary=" + boundary
 
 
@@ -86,8 +86,8 @@ def bh_upload(base: str, token: str, name: str, data: bytes) -> None:
     body, ct = multipart(name, data, "application/json")
     raw = _require_ok("Starting ingestion", http(endpoint + "/start", "POST", b"", hdr))
     info = _data(raw)
-    job = info.get("id") if isinstance(info, dict) else None
-    if not str(job).isascii() or not str(job).isdecimal() or int(job) <= 0:
+    job = str(info.get("id")) if isinstance(info, dict) else ""
+    if len(job) > 20 or not job.isascii() or not job.isdecimal() or int(job) <= 0:
         raise IngestionError("Missing or invalid job ID.")
     url = f"{endpoint}/{job}"
     _require_ok("Sending file", http(url, "POST", body, {**hdr, "Content-Type": ct}))

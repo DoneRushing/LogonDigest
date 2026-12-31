@@ -42,7 +42,7 @@ AD_WRITE_MASKS = {
 
 
 def nid(prefix, value):
-    return "%s-%s" % (prefix, hashlib.sha1(value.lower().encode()).hexdigest()[:16])
+    return f"{prefix}-{hashlib.sha1(value.lower().encode()).hexdigest()[:16]}"
 
 
 def matcher(sid, kind=None):

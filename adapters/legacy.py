@@ -1,6 +1,6 @@
 """Original source-only data adapters, isolated from the reporting wheel."""
 
-import os
+import contextlib
 import shutil
 import struct
 import subprocess
@@ -47,7 +47,7 @@ def sid_to_str(raw):
         for i in range(count)
         if len(raw) >= 12 + i * 4
     ]
-    return "S-%d-%d-%s" % (rev, auth, "-".join(str(s) for s in subs))
+    return f"S-{rev}-{auth}-{'-'.join(str(s) for s in subs)}"
 
 
 def guid_to_str(raw):
@@ -70,7 +70,7 @@ def normalize_unc(value, domain):
         return v, False
     if len(v) > 2 and v[1] == ":":
         return v, True
-    return "\\\\%s\\NETLOGON\\%s" % (domain.lower(), v), False
+    return f"\\\\{domain.lower()}\\NETLOGON\\{v}", False
 
 
 def split_unc(unc):
@@ -122,7 +122,7 @@ def discover_domain(dc):
 def ldap_bind(dc, user, password, domain=""):
     from ldap3 import NTLM, Connection
 
-    ident = "%s\\%s" % (domain, user) if domain else user
+    ident = f"{domain}\\{user}" if domain else user
     conn = Connection(
         directory_server(dc),
         user=ident,
@@ -242,7 +242,7 @@ def collect_objects(conn, base_dn):
             "objectSid: " + obj["sid"],
         ]
         for k, v in obj["paths"].items():
-            lines.append("%s: %s" % (k, v))
+            lines.append(f"{k}: {v}")
         ldif.append("\n".join(lines) + "\n")
     return objs, "\n".join(ldif)
 
@@ -272,8 +272,8 @@ def smb_read_text(pool, creds, unc, limit=1 << 20):
                     creds["lmhash"],
                     creds["nthash"],
                 )
-            chunks = []
-            conn.getFile(share, path, lambda data: chunks.append(data))
+            chunks: list[bytes] = []
+            conn.getFile(share, path, chunks.append)
             if pool is None:
                 conn.logoff()
             data = b"".join(chunks)[:limit]
@@ -282,10 +282,8 @@ def smb_read_text(pool, creds, unc, limit=1 << 20):
             return data.decode("utf-8", errors="ignore")
         except Exception:
             if pool is None and conn is not None:
-                try:
+                with contextlib.suppress(Exception):
                     conn.close()
-                except Exception:
-                    pass
             continue
     return None
 
@@ -424,30 +422,27 @@ def aces_via_smbcacls(host, share, path, creds, resolve=None):
     exe = shutil.which("smbcacls")
     if not exe:
         return None, "smbcacls absent, repli indisponible"
-    cred = tempfile.NamedTemporaryFile("w", delete=False, suffix=".cred")
     try:
-        cred.write(
-            "username = %s\\%s\npassword = %s\ndomain = %s\n"
-            % (creds["domain"], creds["user"], creds["password"], creds["domain"])
-        )
-        cred.close()
-        os.chmod(cred.name, 0o600)
-        out = subprocess.run(
-            [exe, "//%s/%s" % (host, share), path, "-A", cred.name],
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-        if out.returncode:
-            return None, "unreadable"
-        text = out.stdout or ""
-    except Exception as exc:
-        return None, "smbcacls: %s" % exc
-    finally:
-        try:
-            os.unlink(cred.name)
-        except Exception:
-            pass
+        with tempfile.TemporaryDirectory() as private_dir:
+            with tempfile.NamedTemporaryFile(
+                "w", dir=private_dir, delete=False, suffix=".cred"
+            ) as cred:
+                cred.write(
+                    "username = {}\\{}\npassword = {}\ndomain = {}\n".format(
+                        creds["domain"], creds["user"], creds["password"], creds["domain"]
+                    )
+                )
+            out = subprocess.run(
+                [exe, f"//{host}/{share}", path, "-A", cred.name],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            if out.returncode:
+                return None, "unreadable"
+            text = out.stdout or ""
+    except Exception:
+        return None, "unreadable"
 
     if "ACL:" not in text:
         tail = (text.strip().splitlines() or ["smbcacls: aucun ACL"])[-1]
@@ -501,7 +496,7 @@ def aces_via_smbcacls(host, share, path, creds, resolve=None):
         aces.append((sid, allow, mask, "", was_inherited))
 
     if unresolved:
-        return None, "principaux non resolus: %s" % ", ".join(sorted(unresolved))[:120]
+        return None, "principaux non resolus: {}".format(", ".join(sorted(unresolved))[:120])
     return aces, None
 
 
@@ -547,17 +542,13 @@ class SmbPool:
         cache = getattr(self.local, "conns", None) or {}
         conn = cache.pop(host, None)
         if conn is not None:
-            try:
+            with contextlib.suppress(Exception):
                 conn.close()
-            except Exception:
-                pass
 
     def close(self):
         for conn in self.all:
-            try:
+            with contextlib.suppress(Exception):
                 conn.logoff()
-            except Exception:
-                pass
         self.all = []
 
 
@@ -605,7 +596,7 @@ def read_file_aces(unc, creds, resolve=None, pool=None):
             if pool is None:
                 conn.logoff()
             if raw is None:
-                last = "%s: %s" % (target, last_err)
+                last = f"{target}: {last_err}"
                 continue
             if len(raw) < 20:
                 return None, "invalid descriptor"
@@ -615,15 +606,13 @@ def read_file_aces(unc, creds, resolve=None, pool=None):
                 fb, ferr = aces_via_smbcacls(target, share, path, creds, resolve)
                 if fb is not None:
                     return fb, None
-                last = "%s: SD vide (aucun DACL renvoye ; %s)" % (target, ferr)
+                last = f"{target}: SD vide (aucun DACL renvoye ; {ferr})"
                 continue
             return parse_dacl(raw), None
         except Exception as exc:
-            last = "%s: %s" % (target, exc)
+            last = f"{target}: {exc}"
         finally:
             if conn is not None and pool is None:
-                try:
+                with contextlib.suppress(Exception):
                     conn.close()
-                except Exception:
-                    pass
     return None, last

@@ -1,0 +1,56 @@
+"""Offline commands, installed with pipx."""
+
+import argparse
+import json
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+from . import __version__
+from .comparison import summarize
+from .demo import demo
+from .exceptions import AuditError
+from .reporting.files import write_text
+from .reporting.html import render
+from .validation import load_report
+
+
+def parser() -> argparse.ArgumentParser:
+    root = argparse.ArgumentParser(prog="logondigest", description="Review local ACL evidence.")
+    root.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    commands = root.add_subparsers(dest="command", required=True)
+    for name, description in (
+        ("demo", "Review a fictional dataset."),
+        ("report", "Validate a local audit and show coverage."),
+    ):
+        command = commands.add_parser(name, help=description, allow_abbrev=False)
+        if name == "report":
+            command.add_argument("input", type=Path, help="Local logondigest.audit/1 JSON")
+        else:
+            command.add_argument("--json", type=Path, help="Write fictional observations")
+        command.add_argument("--html", type=Path, help="Write a standalone HTML report")
+        command.add_argument("--lang", choices=["en", "fr"], default="en", help="Report language")
+    return root
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = parser().parse_args(argv)
+    try:
+        report = demo() if args.command == "demo" else load_report(args.input)
+        if args.command == "demo" and args.json:
+            write_text(args.json, json.dumps(report.as_dict(), indent=2) + "\n")
+        if args.html:
+            write_text(args.html, render(report, args.lang))
+    except AuditError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    except OSError:
+        print("Cannot read or write the local file.", file=sys.stderr)
+        return 1
+    counts = summarize(report)
+    print(
+        f"{counts.total} observations | {counts.confirmed} confirmed | "
+        f"{counts.potential} potential | {counts.indeterminate} indeterminate"
+    )
+    print(f"Coverage {counts.assessed}/{counts.total} ({counts.coverage})")
+    return 0
