@@ -64,6 +64,34 @@ def verify_wheel(work: Path) -> None:
         cwd=work,
     )
     run(*pair, "--tracking", "tracking.json", "--html", "comparison.html", cwd=work)
+    run(
+        cli,
+        "track",
+        "tracking.json",
+        "--id",
+        f"{1:032x}",
+        "--status",
+        "resolved",
+        "--justification",
+        "The owner confirmed the change.",
+        "--out",
+        "closed.json",
+        cwd=work,
+    )
+    # Reuse the initial audit as a third snapshot where the allow entry returns.
+    run(
+        cli,
+        "compare",
+        "audit-after.json",
+        "audit.json",
+        "--tracking",
+        "closed.json",
+        "--as-of",
+        "2027-01-16",
+        "--html",
+        "review.html",
+        cwd=work,
+    )
     for name in (
         "audit.json",
         "audit-after.json",
@@ -71,6 +99,7 @@ def verify_wheel(work: Path) -> None:
         "report.html",
         "report-fr.html",
         "comparison.html",
+        "review.html",
         "reloaded.html",
     ):
         expected = EXAMPLES / ("report.html" if name == "reloaded.html" else name)

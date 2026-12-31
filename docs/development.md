@@ -61,8 +61,10 @@ Capture the [English demo](../examples/report.html) in Chromium with network acc
 | [Dark mode](assets/report-dark.png) | 1200 × 785 | 1.5× | Switch to dark mode. Select **Paths** and **Indeterminate**. Expand **Studio profile** and **Finance records** |
 | [Mobile](assets/report-mobile.png) | 390 × 860 | 2× | Select **AD objects** and **Potential**. Expand **Printing service** |
 | [Comparison](assets/comparison.png) | 1366 × 865 | 1× | Open [the comparison](../examples/comparison.html) with the first decision expanded |
-| [Revalidation](assets/revalidation.png) | 1366 × 858 | 1× | Follow [the regression example](comparison.md#when-a-permission-returns), filter to **Needs review** and **Overdue**, then expand the remaining row |
+| Follow-up in [light](assets/revalidation.png) and [dark](assets/revalidation-dark.png) modes | 1366 × 858 | 1× | Open [the follow-up report](../examples/review.html), filter to **Needs review** and **Overdue**, then expand **Studio shared folder**. Capture both themes |
+| [Mobile follow-up](assets/revalidation-mobile.png) | 390 × 1300 | 1.5× | Use the same filters and expanded row in dark mode |
 | [Global search](assets/search.png) | 1366 × 887 | 1× | On a fictional 10,001-resource comparison, filter to **Studio operations**, **Needs review**, **Overdue** and search for `Studio shared` |
+| [Page navigation](assets/page-jump.png) | 1290 × 826 | 1× | On a fictional audit with 100,000 paths in **Allow entry found**, enter `200` in **Go to page** and expand the first row |
 
 Check that the dark and mobile views show three paths and two AD objects respectively. All three audit views should still show 9/12 assessed.
 

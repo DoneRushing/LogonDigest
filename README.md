@@ -4,36 +4,47 @@
 [![Python coverage target 100%](https://img.shields.io/badge/Python_coverage_target-100%25-197555)](docs/development.md#verification)
 [![MIT license](https://img.shields.io/badge/license-MIT-334956)](LICENSE)
 
-[Report preview](#report-preview) · [Compare audits](#compare-audits) · [Evidence and limitations](docs/evidence.md) · [Releases](https://github.com/DoneRushing/LogonDigest/releases) · [French guide](docs/fr.md)
+Review Active Directory permissions and sign-in paths in offline HTML reports. Compare audits, track decisions and see which findings need verification.
 
-Review Active Directory permissions and sign-in paths in offline HTML reports. Explore fictional examples and see which findings need further verification.
+[HTML demo](examples/review.html) · [Quick start](#try-it-with-fictional-data) · [Compare audits](#compare-audits) · [Large reports](#large-reports) · [Limitations](docs/evidence.md) · [Releases](https://github.com/DoneRushing/LogonDigest/releases) · [French guide](docs/fr.md)
 
-> [!IMPORTANT]
-> **Intended use and responsibility**
->
-> LogonDigest is intended solely for educational purposes and authorized security assessments. Only assess systems you own or have explicit permission to test. You are responsible for how you use this tool, the data you collect, and compliance with applicable laws.
->
-> LogonDigest is provided “as is” without warranty. To the fullest extent permitted by applicable law, the author and contributors are not liable for any claims, losses, or damages arising from the use or misuse of this software. See the [MIT License](LICENSE).
+> **For education and authorized assessments only.** Read the [usage and liability notice](#intended-use-and-responsibility).
 
 ## Report preview
 
-In this [fictional audit](examples/audit.json), LogonDigest could assess all six AD objects and three of the six paths. **75% coverage** describes the share of checks with enough evidence. It does not measure directory security.
+In this fictional review, **Studio operations** closed a finding on **Studio shared folder**. The next audit found a matching allow entry again. LogonDigest flags the finding as **Needs review** and keeps the previous **Resolved** decision and overdue date visible.
+
+<picture>
+  <source media="(max-width: 560px)" srcset="docs/assets/revalidation-mobile.png">
+  <img src="docs/assets/revalidation-dark.png" alt="Studio shared folder needs review after an allow entry returned. One of 13 resources is overdue.">
+</picture>
+
+[Full size](docs/assets/revalidation-dark.png) · [Light view](docs/assets/revalidation.png) · [Mobile view](docs/assets/revalidation-mobile.png) · [Reproduce this example](docs/comparison.md#when-a-permission-returns)
+
+To try it offline, open the [follow-up report](examples/review.html) on GitHub, choose **Download raw file** and open the saved file in your browser. Select **Needs review** and **Overdue**, then expand **Studio shared folder**.
+
+## Try it with fictional data
+
+The [single-audit report](examples/report.html) covers six AD objects and six paths. LogonDigest could assess all six objects and three paths. **75% coverage** describes the share of checks with enough evidence. It does not measure directory security.
 
 [![Desktop report showing all twelve findings, coverage by resource type and the review step for Studio shared folder](docs/assets/report.png)](docs/assets/report.png)
+
+<details>
+<summary>Explore dark mode and mobile filters</summary>
 
 <p align="center">
   <a href="docs/assets/report-dark.png"><img src="docs/assets/report-dark.png" width="74%" alt="Dark mode showing three indeterminate paths and review steps for Studio profile and Finance records"></a>
   <a href="docs/assets/report-mobile.png"><img src="docs/assets/report-mobile.png" width="24%" alt="Mobile view of two potential AD object permissions with the Printing service review step expanded"></a>
 </p>
 
-Select any screenshot to enlarge it, or try these filters in the [sample report](examples/report.html).
+Select a screenshot to enlarge it. The moon icon switches the [sample report](examples/report.html) to dark mode.
 
 - **[Dark mode](docs/assets/report-dark.png)** · Choose **Paths → Indeterminate**. Open **Studio profile** to see what to request when the access control list (ACL) is unavailable.
 - **[Mobile](docs/assets/report-mobile.png)** · Choose **AD objects → Potential**. Open **Printing service** to see what the owner should verify.
 
-## Try it with fictional data
+</details>
 
-Open the [sample HTML report](examples/report.html) on GitHub, choose **Download raw file** and open the saved file in your browser. The moon icon switches to dark mode. To generate the same report locally, install the reporting CLI with [pipx](https://pipx.pypa.io/) from this checkout.
+To generate the report and both fictional audits locally, install the reporting CLI with [pipx](https://pipx.pypa.io/) from this checkout.
 
 ```sh
 pipx install .
@@ -60,7 +71,7 @@ English is the default. Add `--lang fr` for a [French report](examples/report-fr
 
 ## Compare audits
 
-The [second fictional audit](examples/audit-after.json) reverses the order, introduces a new resource and changes three findings. Compare the two files from the demo and start a local review register.
+The [second fictional audit](examples/audit-after.json) reverses the order of the [first audit](examples/audit.json), introduces a new resource and changes three findings. Compare the two files from the demo and start a local review register.
 
 ```sh
 logondigest compare exports/audit.json exports/audit-after.json \
@@ -68,15 +79,13 @@ logondigest compare exports/audit.json exports/audit-after.json \
   --save-tracking exports/tracking.json
 ```
 
-[![Comparison of two fictional audits with the review owner, justification and next review date](docs/assets/comparison.png)](examples/comparison.html)
+[![Comparison of two fictional audits with the review owner, justification and next review date](docs/assets/comparison.png)](docs/assets/comparison.png)
 
 **Studio shared folder** needs confirmation because its matching allow entry disappeared. **Printing service** is unverifiable because its ACL became unreadable. **Editorial team** is missing from the later audit, so the review scope needs checking. Eight resources have the same finding. An underlying ACL may still have changed.
 
 The two audits share **11 of 13 distinct resources (84.6% overlap)**. A warning appears if there are no shared IDs. Check the source, collection settings and dates before interpreting a change. Comparison requires two complete v2 audits from the same identity space. Legacy audits remain readable.
 
-The screenshot uses [sample decisions](examples/tracking.json). Use [`logondigest track`](docs/comparison.md) to record the owner, decision and next review. Filter by owner, status or deadline. If a permission returns after closure, **Needs review** preserves the previous decision and its justification. **Overdue** uses the local date at export or a specific `--as-of YYYY-MM-DD`. Save the updated register with `--save-tracking` to carry flags forward.
-
-[![A returned permission marked Needs review with the previous decision, owner and overdue date](docs/assets/revalidation.png)](docs/comparison.md#when-a-permission-returns)
+The [comparison report](examples/comparison.html) uses [sample decisions](examples/tracking.json). Use [`logondigest track`](docs/comparison.md) to record the owner, decision and next review. Filter by owner, status or deadline. If a permission [returns after closure](#report-preview), **Needs review** preserves the previous decision and its justification. **Overdue** uses the local date at export or a specific `--as-of YYYY-MM-DD`. Save the updated register with `--save-tracking` to carry flags forward.
 
 ## Large reports
 
@@ -90,11 +99,19 @@ Above that limit, `--html review.html` creates three outputs.
 | `review.html.pages/` | Keep this folder beside the summary. Each page contains up to 250 rows |
 | `review.html.zip` | Transfer this archive and extract all files before opening `review.html` |
 
-Choose **Search all resources** to search every group, or **Go to page** to jump within a group. **All pages** lists every page by number. Print the current page only. Each export has a unique reference so identically named reports cannot silently load one another’s pages.
+Each export has a unique reference so identically named reports cannot silently load one another’s pages. Printing includes only the current page. The ZIP is **unencrypted** and includes the search index. Protect it like the original review. See [security and data handling](SECURITY.md).
+
+### Search across all pages
+
+Choose **Search all resources** to search every page. In this fictional comparison, searching for `Studio shared` and filtering by **Studio operations**, **Needs review** and **Overdue** narrows 10,001 resources to **90 matches**. Select a result to open the corresponding row.
 
 [![Offline search across 10,001 fictional resources with local status and deadline filters](docs/assets/search.png)](docs/assets/search.png)
 
-The ZIP is **unencrypted**. It includes the report and its search index. Protect it like the original review. See [security and data handling](SECURITY.md).
+### Jump to a page
+
+This separate audit contains **100,000 fictional paths** with the same finding. Enter `200` in **Go to page** to reach observations 49,751 through 50,000. With JavaScript disabled, choose **All pages** and select the page number.
+
+[![Page 200 of 400 with Studio archive 049751 expanded to show the review step and Copy ID button](docs/assets/page-jump.png)](docs/assets/page-jump.png)
 
 ## Reading a result
 
@@ -137,6 +154,13 @@ python tools/verify.py
 ```
 
 Install the development dependencies once in a virtual environment. `python tools/verify.py` runs linting, formatting, type checks, tests, coverage gates, the package build and a clean installation check locally. See the [release checklist](docs/development.md).
+
+## Intended use and responsibility
+
+> [!IMPORTANT]
+> LogonDigest is intended solely for educational purposes and authorized security assessments. Only assess systems you own or have explicit permission to test. You are responsible for how you use this tool, the data you collect, and compliance with applicable laws.
+>
+> LogonDigest is provided “as is” without warranty. To the fullest extent permitted by applicable law, the author and contributors are not liable for any claims, losses, or damages arising from the use or misuse of this software. See the [MIT License](LICENSE).
 
 ## License
 

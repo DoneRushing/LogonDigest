@@ -68,7 +68,7 @@ Both inputs must be complete `logondigest.audit/2` files from the same identity 
 
 ## When a permission returns
 
-This fictional scenario reuses the first snapshot as a third audit to simulate a return to the original evidence. Run in a checkout with a fresh `exports` directory. The owner has confirmed the earlier correction. The next comparison takes place one day after the scheduled review.
+Open the [follow-up report](../examples/review.html) offline or reproduce it in a checkout with a fresh `exports` directory. This fictional scenario reuses the first snapshot as a third audit. The owner has confirmed the earlier correction. The allow entry reappears one day after the scheduled review.
 
 ```sh
 logondigest track examples/tracking.json \
@@ -77,7 +77,7 @@ logondigest track examples/tracking.json \
 
 logondigest compare examples/audit-after.json examples/audit.json \
   --tracking exports/closed.json --save-tracking exports/next.json \
-  --as-of 2027-01-16 --html exports/follow-up.html
+  --as-of 2027-01-16 --html exports/review.html
 ```
 
 Choose **Needs review** and **Overdue**, then open **Studio shared folder**. The previous status is **Resolved**. Use **Copy ID** for the next `track` command. Use `exports/next.json` for subsequent comparisons. A fourth, unchanged observation retains the flag until you explicitly assign a status with `track --status`.

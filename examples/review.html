@@ -1,0 +1,980 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-qBknpxKUm0dBnH7CeHUJmyog2/LufbrVnWndhiIMXGY='; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>LogonDigest · Audit comparison</title><style>* {box-sizing:border-box}
+:root {
+  font:100%/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-variant-numeric:tabular-nums;
+  --mono:ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --side:16.5rem;
+  --top:4.25rem;
+  --pad:clamp(1.75rem,3.3vw,3.75rem);
+  --nav:#14202d;
+  --nav-line:#303d4b;
+  --nav-text:#dbe3eb;
+  --nav-muted:#a5b4c6;
+  --mint:#68e0bc;
+}
+body,h1,h2,p,dl,dd {margin:0}
+.symbols,input[type="radio"],input[type="checkbox"] {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0}
+.icon {width:1.22em; height:1.22em; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round; fill:none; flex:none}
+.report {
+  --bg:#f6f8fb;
+  --paper:#fff;
+  --ink:#172432;
+  --body:#35445a;
+  --muted:#5e6d80;
+  --line:#dfe5ec;
+  --rule:#e7ebf0;
+  --head:#f9fafc;
+  --hover:#f4f7fa;
+  --wash:#f0f8f6;
+  --accent:#08765e;
+  --focus:#296dd7;
+  --amber:#a5550d;
+  --neutral:#5a6780;
+  --folder:#3972bb;
+  --cube:#7561b2;
+  color:var(--ink);
+  background:var(--bg);
+  min-height:100vh;
+}
+a,.tab,.theme,.type-filter,select,summary {cursor:pointer}
+a {color:var(--body); text-decoration:none; font-size:.845rem; font-weight:550; gap:.5rem}
+a:hover {color:var(--accent); text-decoration:underline; text-underline-offset:.25rem}
+a,.brand,.toolbar,.directory,.theme,.scope,.status,.intro,.guide-head,.tab,.version {display:flex; align-items:center}
+:is(a,select,summary):focus-visible,#dark:focus-visible~.report .theme {outline:3px solid var(--focus); outline-offset:3px}
+summary:focus-visible {outline-offset:-3px}
+h1 {font-size:clamp(1.875rem,2.4vw,2.375rem); line-height:1.15; font-weight:680; letter-spacing:-.043em}
+h2 {font-size:1.12rem; font-weight:650; letter-spacing:-.025em}
+
+/* The report header and the filter rail share a baseline. */
+header,.layout {display:grid; grid-template-columns:var(--side) minmax(0,1fr)}
+header {min-height:var(--top)}
+.brand {background:var(--nav); color:white; padding:0 1.625rem; gap:.68rem; font-size:1.25rem; font-weight:680; letter-spacing:-.045em; border-bottom:1px solid var(--nav-line)}
+.brand svg {width:2.1rem; height:2.1rem}
+.brand rect {fill:#18483f; stroke:#397769; stroke-width:1.5px}
+.toolbar {border-bottom:1px solid var(--line); background:var(--paper); padding:0 var(--pad); font-size:.855rem; font-weight:500; color:var(--muted)}
+.directory {color:var(--body); gap:.55rem}
+.directory .icon {width:1.125rem; height:1.125rem; color:var(--muted)}
+.directory::after {content:""; height:.95rem; border-inline-start:1px solid var(--line); margin:0 1rem 0 .45rem; transform:rotate(22deg)}
+.toolbar a {margin-left:auto}
+.theme {justify-content:center; width:2.25rem; height:2.25rem; border-radius:.4rem; margin-left:1.2rem; color:var(--body); border:1px solid var(--line)}
+.theme .icon {width:1.1rem; height:1.1rem}
+.theme:hover {background:var(--hover)}
+.theme .sun-icon {display:none}
+
+/* Filtering changes the displayed counts, never the coverage denominator. */
+.layout {min-height:calc(100vh - var(--top))}
+aside {background:var(--nav); color:var(--nav-text)}
+.rail {display:flex; flex-direction:column; padding:2rem 1.125rem 1.125rem; min-height:calc(100vh - var(--top))}
+@media screen and (min-height:44rem) and (min-width:64.01rem) {
+  .rail {position:sticky; top:0}
+}
+.rail h2 {color:var(--nav-muted); font-weight:600; font-size:.705rem; line-height:1.4; letter-spacing:.11em; text-transform:uppercase}
+.filters h2 {margin:0 .7rem .85rem}
+.tab {border-radius:.45rem; padding:.75rem; margin-top:.28rem; gap:.775rem; font-size:.89rem; line-height:1.4; font-weight:500; overflow-wrap:anywhere}
+.tab .icon {width:1.12rem; height:1.12rem}
+.tab .potential-icon {color:#f9b971}
+.tab .confirmed-icon {color:var(--mint)}
+.tab .indeterminate-icon {color:#bdc9dd}
+.tab:hover {background:#202f3f}
+.tab .count {margin-left:auto; font:normal .825rem/1.3 var(--mono); color:var(--nav-muted)}
+.tab .count:not(.both),.type-filter,.empty {display:none}
+#all:checked~aside .all,
+#potential:checked~aside .potential,
+#indeterminate:checked~aside .indeterminate,
+#confirmed:checked~aside .confirmed {
+  background:#243f43;
+  color:var(--mint);
+  font-weight:600;
+  box-shadow:inset 3px 0 var(--mint);
+}
+#all:checked~aside .all .count,
+#potential:checked~aside .potential .count,
+#indeterminate:checked~aside .indeterminate .count,
+#confirmed:checked~aside .confirmed .count {color:inherit}
+#all:focus-visible~aside .all,
+#potential:focus-visible~aside .potential,
+#indeterminate:focus-visible~aside .indeterminate,
+#confirmed:focus-visible~aside .confirmed {outline:2px solid white; outline-offset:1px}
+.coverage {border-top:1px solid var(--nav-line); padding-top:1.5rem; margin:1.55rem .7rem 2rem}
+.meter {display:grid; align-content:center; justify-items:center; position:relative; width:9.5rem; aspect-ratio:1; margin:1.2rem auto 1.6rem}
+.meter svg {position:absolute; inset:0; width:100%; height:100%; fill:none; stroke:var(--nav); stroke-width:2}
+.meter circle {stroke:#374758; stroke-width:9}
+.meter circle+circle {stroke:var(--mint)}
+.meter strong {font-size:1.82rem; font-weight:640; letter-spacing:-.05em; color:white; line-height:1.25}
+.meter span {font-size:.73rem; margin-top:.18rem; color:var(--nav-muted); text-align:center; max-width:74%; overflow-wrap:anywhere}
+.measure {display:grid; grid-template-columns:1fr auto; align-items:center; gap:.5rem; font-size:.82rem}
+.measure+.measure {margin-top:1.125rem}
+.ratio {font:normal .8rem/1.25 var(--mono); color:var(--nav-muted)}
+.bar {grid-column:1/-1; grid-row:2; display:flex; gap:3px; height:5px}
+.bar span {flex:1; background:var(--mint); border-radius:1px}
+.bar .gap,.bar:empty {background:#3a495a}
+.version {margin:auto .7rem 0; padding-top:1rem; border-top:1px solid var(--nav-line); justify-content:space-between; color:var(--nav-muted); font-size:.78rem}
+.version span {font:normal .76rem var(--mono)}
+
+/* Findings */
+article {padding:2.15rem var(--pad) 2.75rem; min-width:0; width:100%; max-width:94rem; margin:0 auto}
+.intro,.guide-head {justify-content:space-between; gap:1rem}
+.intro {margin-bottom:1.7rem}
+.intro p {margin-top:.55rem; font-size:.91rem; line-height:1.6; color:var(--muted)}
+.type-filter {position:relative; flex:none; color:var(--body)}
+.type-filter .icon {position:absolute; pointer-events:none; width:1.15rem; height:1.15rem}
+.filter-icon {left:.7rem}
+.type-filter .chevron-icon {right:.58rem}
+select {appearance:none; padding:0 2.25rem 0 2.4rem; border:1px solid var(--line); border-radius:.45rem; min-height:2.5rem; color:inherit; background:var(--paper); font:550 .855rem/1.4 system-ui,sans-serif}
+select:hover {border-color:var(--muted)}
+.ledger {
+  --index-width:max(1.5rem, var(--digits) * .55rem);
+  --column-gap:1rem;
+  --inset:1.35rem;
+  border:1px solid var(--line);
+  border-radius:.75rem;
+  background:var(--paper);
+  min-width:0;
+}
+.grid {
+  display:grid;
+  grid-template-columns:var(--index-width) minmax(0,1.15fr) minmax(6.6rem,.6fr) minmax(0,1.24fr) minmax(8.15rem,.69fr) 1.1rem;
+  align-items:center;
+  gap:var(--column-gap);
+  padding:.94rem var(--inset);
+}
+.columns {font-size:.765rem; color:var(--muted); font-weight:550; background:var(--head); border-radius:.75rem .75rem 0 0; padding-block:.8rem}
+details {border-top:1px solid var(--rule); break-inside:avoid}
+details:last-of-type,details:last-of-type summary {border-radius:0 0 .75rem .75rem}
+summary {list-style:none; color:var(--body); font-size:.875rem}
+summary::-webkit-details-marker {display:none}
+summary strong,.finding {overflow-wrap:anywhere}
+summary strong {font-weight:600; color:var(--ink); white-space:pre-wrap; letter-spacing:-.012em}
+.index {color:var(--muted); font:normal .745rem/1.4 var(--mono)}
+.scope,.status {gap:.51rem; font-size:.825rem}
+.scope {color:var(--muted)}
+.scope .icon {width:1.125rem; height:1.125rem}
+.path-icon {color:var(--folder)}
+.object-icon {color:var(--cube)}
+.status {font-weight:575}
+.potential .status {color:var(--amber)}
+.indeterminate .status {color:var(--neutral)}
+.confirmed .status {color:var(--accent)}
+.status .icon {width:1.06rem; height:1.06rem; stroke-width:1.9}
+summary .chevron-icon {justify-self:center; color:var(--muted); width:1.25rem; height:1.25rem}
+summary:hover {background:var(--hover)}
+details[open] {background:var(--wash); box-shadow:inset 3px 0 var(--accent)}
+details[open] summary {background:transparent}
+details[open] .chevron-icon {transform:rotate(180deg); color:var(--accent)}
+.action {padding:0 var(--inset) 1.05rem calc(var(--inset) + var(--index-width) + var(--column-gap)); color:var(--body); font-size:.845rem; line-height:1.6}
+.action .icon {vertical-align:-.22em; margin-right:.45rem; color:var(--accent)}
+.action b {color:var(--accent); font-weight:620; margin-right:.55rem}
+.empty {padding:3.75rem 1rem; text-align:center; color:var(--muted); border-top:1px solid var(--line)}
+footer {padding-top:2.3rem; color:var(--body); font-size:.875rem}
+footer h2 {color:var(--ink)}
+dl {display:grid; grid-template-columns:repeat(3,1fr); gap:4%; margin:1.2rem 0}
+dt {margin-bottom:.4rem}
+footer p {padding-top:1rem; border-top:1px solid var(--line); color:var(--muted)}
+
+@media screen {
+  #dark:checked~.report {
+    color-scheme:dark;
+    --bg:#0e151f;
+    --paper:#151f2c;
+    --head:#1a2635;
+    --ink:#f1f5fa;
+    --body:#d4ddea;
+    --muted:#a3b3c6;
+    --line:#334256;
+    --rule:#283646;
+    --hover:#1b2939;
+    --wash:#152f32;
+    --accent:#6ee0bc;
+    --focus:#8ebeff;
+    --amber:#f7b76c;
+    --neutral:#b8c5db;
+    --folder:#87b7f7;
+    --cube:#b7a4ee;
+  }
+  #dark:checked~.report .moon-icon {display:none}
+  #dark:checked~.report .sun-icon {display:inline}
+  #potential:checked~article details:not(.potential),
+  #indeterminate:checked~article details:not(.indeterminate),
+  #confirmed:checked~article details:not(.confirmed) {display:none}
+  .no-both:checked~article .empty {display:block}
+  @supports selector(:has(option:checked)) {
+    .type-filter {display:flex; align-items:center}
+    /* Keep the selector for each row inside the short toolbar, even on large reports. */
+    .intro:has(option[value="path"]:checked)~.ledger details.object,
+    .intro:has(option[value="object"]:checked)~.ledger details.path,
+    .layout:has(option:not([value="both"]):checked) .tab .both {display:none}
+    .layout:has(option[value="path"]:checked) .tab .path,
+    .layout:has(option[value="object"]:checked) .tab .object,
+    .no-path:checked~article .intro:has(option[value="path"]:checked)~.ledger .empty,
+    .no-object:checked~article .intro:has(option[value="object"]:checked)~.ledger .empty {display:block}
+  }
+}
+@media screen and (max-width:76rem) {
+  :root {--side:14.5rem; --pad:1.55rem}
+  .brand {padding:0 1.25rem}
+  .rail {padding-inline:.8rem}
+  .tab {gap:.6rem; padding:.75rem .65rem}
+  .ledger {--inset:1rem; --column-gap:.6rem}
+  .grid {grid-template-columns:var(--index-width) minmax(0,1.05fr) 6.25rem minmax(0,1.15fr) 7.7rem 1rem}
+  .action {padding-left:calc(.75rem + var(--index-width) + var(--column-gap))}
+}
+@media screen and (max-width:64rem) {
+  :root {--pad:4vw; --top:3.75rem}
+  header,.toolbar {display:flex; background:var(--nav); align-items:center; padding:0; border:0}
+  header {padding:0 var(--pad); border-bottom:1px solid var(--nav-line)}
+  .brand {padding:0; border:0; font-size:1.12rem; gap:.5rem}
+  .brand svg {width:1.8rem; height:1.8rem}
+  .toolbar {flex:1; margin-left:1rem; color:var(--nav-muted)}
+  .directory {display:none}
+  .toolbar a,.theme {color:white}
+  .theme {border-color:var(--nav-line); margin-left:.9rem}
+  .theme:hover {background:var(--nav-line)}
+  .layout {display:flex; flex-direction:column; padding:0 var(--pad) 2rem; min-height:0}
+  aside,.rail,article {display:contents}
+  .coverage {
+    order:-2;
+    display:grid;
+    grid-template-columns:6.25rem 1fr 1fr;
+    align-items:center;
+    column-gap:4%;
+    color:var(--nav-text);
+    background:var(--nav);
+    margin:0 calc(-1 * var(--pad));
+    padding:.75rem var(--pad);
+    border:0;
+  }
+  .meter {display:contents}
+  .meter svg,.meter strong {position:static; grid-row:1/3; grid-column:1; justify-self:center}
+  .meter svg {width:6.25rem; height:6.25rem}
+  .meter strong {font-size:1.18rem}
+  .coverage h2 {grid-row:1; grid-column:2; color:var(--nav-text)}
+  .meter span {grid-row:1; grid-column:3; justify-self:end; max-width:none; font-size:.8rem; margin:0}
+  .measure {grid-row:2; gap:.3rem; padding-bottom:.4rem}
+  .measure+.measure {margin:0}
+  .filters {display:grid; grid-template-columns:repeat(4,1fr); gap:.45rem; margin-bottom:1rem; color:var(--body)}
+  .filters h2,.version {display:none}
+  .tab {gap:.4rem; margin:0; color:var(--body); font-size:.84rem; min-height:2.75rem; background:var(--paper); border:1px solid var(--line)}
+  .tab:hover {background:var(--hover)}
+  .tab .count {color:var(--muted)}
+  .tab .potential-icon {color:var(--amber)}
+  .tab .confirmed-icon {color:var(--accent)}
+  .tab .indeterminate-icon {color:var(--neutral)}
+  #all:checked~aside .all,
+  #potential:checked~aside .potential,
+  #indeterminate:checked~aside .indeterminate,
+  #confirmed:checked~aside .confirmed {background:var(--wash); color:var(--accent); border-color:var(--accent); box-shadow:none}
+  #all:focus-visible~aside .all,
+  #potential:focus-visible~aside .potential,
+  #indeterminate:focus-visible~aside .indeterminate,
+  #confirmed:focus-visible~aside .confirmed {outline-color:var(--focus)}
+  .intro {order:-1; margin:1.5rem 0 1rem}
+  .intro p {font-size:.875rem; line-height:1.45; margin-top:.4rem}
+  .ledger {--inset:.875rem}
+  .grid {grid-template-columns:var(--index-width) minmax(0,1fr) 6rem minmax(0,1.1fr) 7.65rem 1rem}
+}
+@media screen and (max-width:49rem) {
+  .filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .columns,.index {display:none}
+  .grid {grid-template-columns:minmax(0,1fr) auto 1rem; gap:.4rem 1rem}
+  summary strong {font-size:.93rem}
+  .status {font-size:.8rem}
+  summary .status {grid-column:2; grid-row:1; justify-self:end}
+  summary .chevron-icon {grid-row:1/3; grid-column:3}
+  .finding {grid-row:2; grid-column:1}
+  .scope {grid-row:2; grid-column:2; justify-self:end; font-size:.8rem}
+  .action {padding-left:var(--inset)}
+  details:first-of-type,details:first-of-type summary {border-top:0; border-top-left-radius:.75rem; border-top-right-radius:.75rem}
+  dl {grid-template-columns:1fr; gap:1rem}
+}
+@media screen and (max-width:37.5rem) {
+  .toolbar a {width:2.4rem; height:2.5rem; justify-content:center}
+  .toolbar a span {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  .toolbar a .icon {width:1.25rem; height:1.25rem}
+  .theme {margin-left:.4rem}
+  .toolbar {margin-left:.75rem; font-size:.76rem}
+  .coverage {grid-template-columns:6rem auto minmax(0,1fr); padding-block:.88rem; gap:.6rem .65rem}
+  .coverage h2 {font-size:.66rem; letter-spacing:.065em}
+  .meter svg,.meter strong {grid-row:1/4}
+  .meter svg {width:6rem; height:6rem}
+  .meter span {font-size:.75rem; text-align:right}
+  .measure {grid-column:2/-1; grid-row:auto; gap:.25rem; padding:0}
+  .measure .bar {height:4px}
+  .intro {display:grid; grid-template-columns:1fr auto; align-items:center; gap:.6rem; margin:1.3rem 0 1rem}
+  .intro>div {display:contents}
+  .intro h1 {font-size:clamp(1.33rem,6.3vw,1.7rem)}
+  .intro p {grid-row:2; grid-column:1/-1; margin:0}
+  .type-filter {grid-column:2; grid-row:1}
+  .filter-icon {display:none}
+  select {padding:0 1.7rem 0 .45rem; font-size:.875rem}
+  .type-filter .chevron-icon {right:.4rem}
+  .tab {font-size:.8rem; gap:.4rem; padding:.65rem .6rem}
+  .tab .icon {width:1rem; height:1rem}
+  .filters {margin-bottom:.8rem}
+  summary strong {grid-column:1/3; font-size:.96rem}
+  summary .chevron-icon {grid-row:1}
+  summary .status {grid-column:2/4; grid-row:3}
+  .scope {grid-column:1; grid-row:3; justify-self:start}
+  .finding {grid-column:1/-1}
+  .action b {display:block; margin-bottom:.2rem}
+  .action .icon {display:none}
+  footer {padding-top:1.7rem}
+}
+@media screen and (max-width:24rem) {
+  .brand {font-size:.985rem; gap:.375rem}
+  .brand svg {width:1.5rem; height:1.5rem}
+  .toolbar {font-size:.7rem; margin-left:.5rem}
+  .theme {border:0; margin-left:0; width:2rem}
+  .toolbar a {width:2rem}
+  .coverage {grid-template-columns:5.25rem auto minmax(0,1fr); gap:.5rem}
+  .meter svg {width:5.25rem; height:5.25rem}
+  .meter strong {font-size:1rem}
+  .meter span {font-size:.7rem}
+  .tab .icon {display:none}
+  .tab {flex-wrap:wrap}
+  .intro h1 {font-size:1.28rem}
+}
+
+@media print {
+  @page {margin:10mm 12mm}
+  :root {font-size:9.5pt; --inset:0}
+  .report {background:white}
+  .rail {display:block; min-height:0}
+  .layout {display:flex; flex-direction:column; min-height:0}
+  .layout article {display:contents}
+  header {display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); padding-bottom:.5rem}
+  .brand,.toolbar,aside {background:transparent; color:var(--ink); padding:0; border:0}
+  .brand svg {width:1.75rem; height:1.75rem}
+  .theme,input,a,.chevron-icon,.type-filter,.meter svg,.action svg,.bar,.version,.filters h2 {display:none}
+  .rail {padding:0}
+  .filters,.coverage {display:flex; justify-content:space-between; align-items:center; gap:1rem}
+  .coverage {padding:.4rem 0; margin:.25rem 0; border:0}
+  .coverage h2 {color:var(--body); font-size:.875rem; text-transform:none; letter-spacing:0}
+  .meter,.measure {display:flex; width:auto; aspect-ratio:auto; align-items:center; gap:.6rem; margin:0}
+  .meter strong {color:var(--ink); font-size:1rem}
+  .meter span,.measure .ratio {max-width:none; font-size:.85rem; margin:0; color:var(--body)}
+  .measure+.measure {margin:0}
+  .filters .tab {font-weight:550!important}
+  .tab,.tab .count,.tab .icon {padding:0; color:var(--ink)!important; box-shadow:none!important; background:none!important}
+  .intro {order:-1; margin:1.15rem 0 .7rem}
+  aside {padding-bottom:.5rem; border-bottom:1px solid var(--line)}
+  .intro p {margin-top:.2rem}
+  .ledger {--inset:0; --column-gap:.6rem; --index-width:max(1.8rem, var(--digits) * .55rem); border:0}
+  .grid {grid-template-columns:var(--index-width) minmax(0,1.2fr) 6.5rem minmax(0,1.25fr) 8rem; padding:.35rem 0}
+  details::details-content {content-visibility:visible}
+  details[open] {box-shadow:none; background:none}
+  .action {padding-bottom:.42rem}
+  .action b {color:var(--body)}
+  #all.no-both~article .empty {display:block}
+  footer {break-inside:avoid; padding-top:.85rem; font-size:.81rem}
+  dl {margin:.65rem 0}
+  footer p {padding-top:.6rem}
+}
+
+.collection-note {padding:.8rem 1rem; margin-bottom:1rem; background:var(--paper); border-inline-start:3px solid var(--amber); color:var(--body); font-size:.92rem}
+
+/* Shared compact layout for paginated reviews and comparison reports. */
+.folio .menu {padding:2rem 1rem; position:sticky; top:0; max-height:100vh; overflow:auto}
+.menu h2 {margin:0 .7rem 1rem; font-size:.75rem; color:var(--nav-muted); text-transform:uppercase; letter-spacing:.08em}
+.menu a {padding:.78rem .75rem; margin:.2rem 0; justify-content:space-between; color:var(--nav-text); border-radius:.4rem; overflow-wrap:anywhere}
+.menu a:hover {background:#213040}
+.menu a[aria-current] {background:#243f43; color:var(--mint); box-shadow:inset 3px 0 var(--mint)}
+.menu a:focus-visible {outline-color:var(--mint)}
+.menu a span {flex:none; white-space:nowrap; font:normal .8rem var(--mono)}
+.menu .version {margin-top:1.75rem}
+.folio .subtitle {color:var(--muted); font-size:.92rem; margin-block:.55rem 1.65rem; max-width:76ch}
+.folio .totals {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1rem; border-block:1px solid var(--line); margin:0 0 1.25rem; padding:1rem 0}
+.totals dt {font-size:.8rem; color:var(--muted); margin:0}
+.totals dd {font-size:clamp(1rem,1.8vw,1.32rem); font-weight:650; letter-spacing:-.02em; overflow-wrap:anywhere}
+.folio .collection-note {font-size:.85rem; margin-bottom:1.45rem}
+.reasons h2 {margin:1.25rem 0 .7rem}
+.reason-row {display:grid; grid-template-columns:8.6rem minmax(0,1fr) auto 1.1rem; gap:.9rem; padding:1.05rem 1.1rem; background:var(--paper); border:1px solid var(--line); border-top:0}
+.reason-row:first-of-type {border-radius:.7rem .7rem 0 0; border-top:1px solid var(--line)}
+.reason-row:last-child {border-radius:0 0 .7rem .7rem}
+.reason-row strong {color:var(--ink); font-size:.94rem; font-weight:630}
+.reason-row small {display:block; font-size:.84rem; margin-top:.16rem; font-weight:400; color:var(--muted)}
+.reason-row b {font:600 .94rem var(--mono)}
+.reason-row .chevron-icon {transform:rotate(-90deg)}
+.reason-row:hover {text-decoration:none; background:var(--wash)}
+.reason-row:hover strong {text-decoration:underline; text-underline-offset:.2rem}
+.return-home {display:inline-flex; margin:0 0 1rem; color:var(--accent)}
+.pager {display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; margin-top:1rem}
+.pager a,.pager strong {background:var(--paper); border:1px solid var(--line); border-radius:.35rem; padding:.55rem .85rem; font-size:.85rem}
+.pager strong {background:var(--wash); color:var(--accent); border-color:currentColor}
+.folio footer p {margin-top:.7rem}
+@media screen and (max-width:64rem) {
+  .folio .layout {display:block}
+  .folio aside,.folio article {display:block}
+  .folio article {padding:1.5rem 0}
+  .folio .menu {position:static; padding:.7rem 0; max-height:none}
+  .folio aside {margin:0 calc(var(--pad) * -1); padding-inline:var(--pad)}
+  .menu h2 {font-size:.7rem; margin:0 0 .35rem}
+  .menu nav {display:flex; overflow:auto; gap:.5rem; padding:.25rem}
+  .menu a {flex:none; padding:.62rem .7rem; margin:0; gap:.8rem; background:#1b2c3e}
+}
+@media screen and (max-width:40rem) {
+  .folio .totals {grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem}
+  .folio h1 {font-size:1.42rem}
+  .reason-row {grid-template-columns:minmax(0,1fr) auto 1rem; gap:.35rem .65rem; padding:1rem}
+  .reason-row .status {grid-column:1; grid-row:1}
+  .reason-row span:nth-child(2) {grid-column:1/-1; grid-row:2}
+  .reason-row b {grid-row:1; grid-column:2}
+  .reason-row .chevron-icon {grid-row:1; grid-column:3}
+  .pager a,.pager strong {padding:.5rem .65rem}
+}
+@media print {
+  .folio aside,.pager,.return-home {display:none}
+  .folio .layout,.folio article {display:block; padding:0}
+  .folio .reason-row {display:grid; break-inside:avoid}
+  .folio h1 {margin-top:1rem; font-size:1.7rem}
+  .folio .collection-note {border:1px solid var(--line)}
+}
+
+/* Changes keep the observation on each side visible, even without expanding a row. */
+.changes {margin:1.75rem 0 2.25rem; scroll-margin-top:1.5rem}
+.changes h2 {display:flex; align-items:center; gap:.68rem}
+.changes h2 span {font:500 .84rem var(--mono); color:var(--muted)}
+.changes p {font-size:.875rem; color:var(--muted); margin:.28rem 0 1rem}
+.change-list {border:1px solid var(--line); background:var(--paper); border-radius:.72rem}
+.change:first-child,.change:first-child summary {border-top:0; border-top-left-radius:.72rem; border-top-right-radius:.72rem}
+.change summary {display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 1rem minmax(0,1fr) minmax(0,.61fr) 1rem; gap:1rem; align-items:center; padding:1rem 1.15rem; overflow-wrap:anywhere}
+.change .resource,.change summary small {display:block}
+.change .scope,.change summary small {margin-top:.18rem; font-size:.78rem; color:var(--muted)}
+.change summary small {margin:0 0 .14rem}
+.change .direction {color:var(--muted)}
+.change .decision {color:var(--accent); font-size:.82rem; font-weight:600; text-align:right}
+.record {display:flex; gap:.8rem 2rem; flex-wrap:wrap; margin:0; padding:0 1.15rem 1.15rem; font-size:.85rem; overflow-wrap:anywhere}
+.record div:first-child dd {font:normal .8rem/1.5 var(--mono); user-select:all}
+.record div {min-width:0}
+.record div:nth-child(4) {flex-basis:100%}
+.record dt {font-size:.77rem; color:var(--muted); margin-bottom:.2rem}
+.change-link {justify-content:space-between; gap:1rem; padding:1.05rem 1.2rem; background:var(--paper); border:1px solid var(--line); border-radius:.65rem; margin-bottom:.65rem}
+.change-link strong {font-weight:630; font-size:.95rem; color:var(--ink)}
+.change-link small {display:block; font-size:.86rem; font-weight:400; margin-top:.16rem; color:var(--muted)}
+.change-link b {margin-left:auto; font:600 .95rem var(--mono)}
+.change-link .chevron-icon {transform:rotate(-90deg)}
+.change-link:hover {background:var(--wash); text-decoration:none}
+.change-link:hover strong {text-decoration:underline; text-underline-offset:.2rem}
+@media screen and (max-width:48rem) {
+  .change summary {grid-template-columns:minmax(0,1fr) 1rem minmax(0,1fr) 1rem; gap:.85rem .55rem; padding:1rem}
+  .change .resource {grid-area:1/1/2/3}
+  .change .decision {grid-area:1/3/2/4}
+  .change summary .chevron-icon {grid-area:1/4/2/5}
+  .change .before {grid-area:2/1/3/2}
+  .change .direction {grid-area:2/2/3/3}
+  .change .after {grid-area:2/3/3/5}
+  .changes {margin:1.3rem 0}
+  .record {gap:.8rem 1rem; padding-inline:1rem}
+}
+@media print {
+  .folio .change-link {display:flex; break-inside:avoid}
+  .changes h2,.changes p {break-after:avoid}
+  .change summary {grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 1rem minmax(0,1fr) minmax(0,.65fr); gap:.6rem; padding:.7rem}
+}
+/* Native links and text remain usable when the optional controls are disabled. */
+[hidden] {display:none!important}
+:where(.tools, .jump, #more) input {
+  position:static; clip-path:none; width:100%; height:2.35rem; padding:.45rem .68rem;
+  font:inherit; font-size:.875rem; border:1px solid var(--line); color:var(--ink);
+  background:var(--paper); border-radius:.45rem; min-width:0; color-scheme:light
+}
+#dark:checked~.report :where(.tools,.jump,#more) input {color-scheme:dark}
+.tools select {appearance:auto; height:2.35rem; width:100%; padding:0 .5rem; min-width:0; font-weight:400}
+.tools :is(input, select),.jump input,#more input {border-color:var(--muted)}
+.tools input::placeholder {color:var(--muted); opacity:1}
+button {border:1px solid var(--line); padding:.48rem .82rem; border-radius:.42rem; background:var(--paper);
+ color:var(--body); font:550 .84rem/1.35 system-ui,sans-serif; cursor:pointer}
+button:hover {color:var(--accent); background:var(--wash); border-color:currentColor}
+button:focus-visible,.tools input:focus-visible,.jump input:focus-visible,#more input:focus-visible {
+ outline:3px solid var(--focus); outline-offset:3px}
+.tools,.jump,.page-tools,.all-pages,.copy-id {display:flex; align-items:center; flex-wrap:wrap; gap:.68rem}
+.tools {align-items:end; margin:0 0 1.25rem; scroll-margin-top:1rem}
+.tools label {display:grid; gap:.32rem; font-size:.78rem; font-weight:540; color:var(--body); min-width:0; flex:1 1 7.6rem}
+.tools .query {flex:1.55 1 12rem}
+.tools button {min-height:2.35rem}
+.tools output {align-self:end; margin-left:auto; font:500 .84rem/2.35rem var(--mono); color:var(--muted)}
+.page-tools {gap:.8rem 1.3rem; padding:.25rem 0 .95rem}
+@media screen {
+ .print-scope {display:none}
+ .page-tools .search-link {border-radius:.45rem; padding:.6rem .85rem;
+    color:var(--paper); background:var(--accent); text-decoration:none}
+ .page-tools .search-link:hover {text-decoration:underline}
+ #hits a {display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+ #hits span:only-child {grid-column:1/-1}
+ #hits span+span {text-align:right}
+}
+.print-scope {font-size:.875rem; margin-bottom:1rem}
+.page-tools a,.return-home {color:var(--accent); text-decoration:underline; text-underline-offset:.23rem}
+.jump {font-size:.84rem; margin-left:auto; color:var(--body)}
+.jump input,#more input {width:5.2rem; height:2rem}
+.jump button {padding:.37rem .72rem}
+.export-ref {font:normal .75rem/1.45 var(--mono); color:var(--muted); overflow-wrap:anywhere; margin-top:.8rem}
+.copy-id {gap:.38rem .65rem; max-width:100%; min-width:0}
+.copy-id code,#hits code {font:400 .78rem/1.4 var(--mono); overflow-wrap:anywhere; user-select:all; color:var(--body)}
+.copy-id button {padding:.18rem .45rem; font-size:.765rem; color:var(--accent)}
+.action .copy-id {display:flex; margin-top:.45rem}
+.record div:first-child dd {user-select:text}
+.change .decision {display:grid; gap:.28rem}
+.attention,.change .attention,.change .attention small {color:var(--amber)}
+.decision small {font-weight:600; color:inherit}
+.timeline {display:flex; gap:.3rem 1.5rem; flex-wrap:wrap; font-size:.84rem; line-height:1.7; margin:.45rem 0 1rem; color:var(--muted)}
+#hits {border-radius:.68rem; border:1px solid var(--line); overflow:hidden; background:var(--paper)}
+#hits a {padding:.95rem 1rem; justify-content:space-between; gap:.6rem 1.125rem; flex-wrap:wrap; overflow-wrap:anywhere}
+#hits a+a {border-top:1px solid var(--rule)}
+#hits a:hover {background:var(--wash); text-decoration:none}
+#hits a:focus-visible {outline-offset:-3px}
+#hits strong,#hits small {display:block}
+#hits strong {font-weight:620; font-size:.93rem; color:var(--ink)}
+#hits small {font-weight:400; font-size:.8rem; color:var(--muted); margin-top:.16rem}
+#hits code {display:block; user-select:text; margin-top:.3rem; color:var(--muted)}
+#more [aria-current] {color:var(--accent); background:var(--wash); border-color:currentColor}
+#pages {margin:2.4rem 0 0; scroll-margin-top:1rem}
+#pages h3 {font-size:.9rem; font-weight:590; margin:1.2rem 0 .58rem}
+.all-pages {gap:.42rem}
+.all-pages a {border:1px solid var(--line); background:var(--paper); justify-content:center;
+ border-radius:.38rem; min-width:2.45rem; height:2.4rem; padding:0 .45rem; font-size:.86rem}
+@media screen {
+ .filtered-out {display:none!important}
+ details:target {box-shadow:inset 3px 0 var(--accent)}
+}
+@media screen and (max-width:48rem) {
+ .tools {position:relative}
+ .tools .query {flex-basis:100%}
+ .tools label {flex:1 1 30%}
+ .tools output {font-size:.79rem}
+ .tools select {padding:0 .2rem; font-size:.81rem}
+ .jump {margin:0; gap:.45rem}
+ .jump input {width:4.5rem}
+ .page-tools {gap:.65rem 1rem; justify-content:space-between}
+ #hits a {grid-template-columns:minmax(0,1fr)}
+ #hits span+span {text-align:left}
+}
+@media screen and (max-width:32rem) {
+ .tools label {flex-basis:45%}
+ .tools .query {flex-basis:100%}
+ .tools button {flex:1}
+ .tools output {position:absolute; top:.07rem; right:0; line-height:1.3}
+ .tools:not(:has(select)) .query {flex:1 1 9rem}
+ .tools:not(:has(select)) button {flex:0 0 auto}
+}
+@media print {
+ .tools,.page-tools,#pages,#more,button,.copy-id button {display:none!important}
+ .folio #hits a {display:flex; break-inside:avoid}
+ .timeline {font-size:.85rem}
+ .changes h2 [data-total] {font-size:0}
+ .changes h2 [data-total]::after {content:attr(data-total); font-size:.84rem}
+}
+</style></head>
+<body class="folio" data-export=""><main id="top">
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="symbols">
+  <symbol id="icon-directory" viewBox="0 0 24 24">
+    <rect x="9" y="3" width="6" height="5" rx="1"/>
+    <path d="M12 8v4M5 15v-3h14v3"/>
+    <rect x="2" y="15" width="6" height="6" rx="1"/>
+    <rect x="16" y="15" width="6" height="6" rx="1"/>
+  </symbol>
+  <symbol id="icon-guide" viewBox="0 0 24 24">
+    <path d="M12 6C8.5 4 5 4 2 4.8V19c3-.8 6.5-.8 10 1.2C15.5 18.2 19 18.2 22 19V4.8C19 4 15.5 4 12 6Zm0 0v14"/>
+  </symbol>
+  <symbol id="icon-moon" viewBox="0 0 24 24">
+    <path d="M20.8 14.2A9.1 9.1 0 0 1 9.8 3.2a9.1 9.1 0 1 0 11 11Z"/>
+  </symbol>
+  <symbol id="icon-sun" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="4"/>
+    <path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9 6.3 6.3m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/>
+  </symbol>
+  <symbol id="icon-all" viewBox="0 0 24 24">
+    <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+    <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+  </symbol>
+  <symbol id="icon-potential" viewBox="0 0 24 24">
+    <rect x="5" y="5" width="14" height="14" rx="2.5" transform="rotate(45 12 12)"/>
+    <path d="M12 8v4.5m0 3.2v.2" stroke-width="2.1"/>
+  </symbol>
+  <symbol id="icon-indeterminate" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9" stroke-dasharray="3.2 2.45"/>
+    <path d="M9.8 9.1a2.3 2.3 0 1 1 3.5 2.1c-.9.6-1.3.8-1.3 1.8m0 3v.1"/>
+  </symbol>
+  <symbol id="icon-confirmed" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9"/>
+    <path d="m8 12 2.8 2.8L16.5 9"/>
+  </symbol>
+  <symbol id="icon-path" viewBox="0 0 24 24">
+    <path d="M2.5 7V5.8a1.8 1.8 0 0 1 1.8-1.7H9l2.4 2.6h8.2a1.9 1.9 0 0 1 1.9 1.9v9.1a1.9 1.9 0 0 1-1.9 1.9H4.4a1.9 1.9 0 0 1-1.9-1.9Z" fill="currentColor" fill-opacity=".09"/>
+    <path d="M2.5 9.5h19"/>
+  </symbol>
+  <symbol id="icon-object" viewBox="0 0 24 24">
+    <path d="m12 2 9 5v10l-9 5-9-5V7Z" fill="currentColor" fill-opacity=".09"/>
+    <path d="m3 7 9 5 9-5m-9 5v10M7.5 4.5l9 5"/>
+  </symbol>
+  <symbol id="icon-filter" viewBox="0 0 24 24">
+    <path d="M3 5.5h18M6 12h12m-9 6.5h6"/>
+  </symbol>
+  <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="icon-return" viewBox="0 0 24 24"><path d="M5 4v9a3 3 0 0 0 3 3h12m-4-4 4 4-4 4"/></symbol>
+  <symbol id="icon-up" viewBox="0 0 24 24"><path d="M12 20V4m-6 6 6-6 6 6"/></symbol>
+</svg>
+
+<input type="checkbox" role="switch" id="dark" aria-label="Dark mode" aria-controls="report">
+<div class="report" id="report">
+<header>
+<div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+  <rect x="1" y="1" width="62" height="62" rx="16" fill="#133b38"/>
+  <path d="M17 15v31h15a15.5 15.5 0 0 0 0-31h-4" stroke="#77e6ba" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <path d="m26 31 4 4 8-9" stroke="#fff9ed" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>
+LogonDigest</div>
+<div class="toolbar">
+ <span class="directory"><svg class="icon directory-icon" aria-hidden="true"><use href="#icon-directory"/></svg>Audit comparison</span>
+ <span class="source">Sample report</span>
+ <a href="#guide"><svg class="icon guide-icon" aria-hidden="true"><use href="#icon-guide"/></svg><span>Reading guide</span></a>
+ <label class="theme" for="dark" title="Dark mode"><svg class="icon moon-icon" aria-hidden="true"><use href="#icon-moon"/></svg><svg class="icon sun-icon" aria-hidden="true"><use href="#icon-sun"/></svg></label>
+</div></header>
+<div class="layout">
+<aside><div class="menu"><h2>Changes</h2>
+<nav aria-label="Changes"><a href="#top" aria-current="page">Overview<span>13</span></a><a href="#verification_impossible">Verification impossible<span>1</span></a><a href="#scope_to_review">Scope to review<span>1</span></a><a href="#new_resource">New resource<span>1</span></a><a href="#evidence_changed">Evidence changed<span>2</span></a><a href="#unchanged">Unchanged<span>8</span></a></nav>
+<div class="version">LogonDigest <span>v0.2.1</span></div></div></aside>
+<article>
+<h1>Audit comparison</h1>
+<p class="subtitle">Closed decisions need review when the evidence changes. Open a row to see the decision.</p>
+<dl class="totals"><div><dt>Resources</dt><dd>13</dd></div><div><dt>Changed findings</dt><dd>3</dd></div><div><dt>Scope differences</dt><dd>2</dd></div><div><dt>Overlap</dt><dd>84.6%</dd></div></dl><div class="timeline"><span>Before · 12</span><span>After · 12</span><span>Shared resources · 11/13</span><span>Review date · 2027-01-16</span></div><p class="collection-note">Needs review · 1 (previously resolved · 1, accepted · 0)  /  Overdue · 1</p><div class="tools" id="tools" hidden>
+<label class="query">Search<input type="search" id="query" placeholder="Resource or ID" autocomplete="off" spellcheck="false"></label>
+<label>Owner<select id="owner"><option value="">All</option></select></label><label>Status<select id="status"><option value="">All</option><option value="open">Open</option><option value="in_review">In review</option><option value="resolved">Resolved</option><option value="accepted">Accepted</option><option value="needs_review">Needs review</option></select></label><label>Deadline<select id="due"><option value="">All</option><option value="overdue">Overdue</option><option value="today">Due today</option><option value="upcoming">Upcoming</option><option value="unscheduled">No date</option></select></label><button type="button" id="clear">Reset</button>
+<output id="matches" aria-live="polite"></output></div><section class="changes" id="verification_impossible">
+<h2>Verification impossible <span>1</span></h2><p>Obtain readable evidence before drawing a conclusion.</p><div class="change-list"><details class="change" id="row-00000000000000000000000000000002" data-row="00000000000000000000000000000002" data-owner="" data-status="open" data-due="unscheduled" data-date="" open>
+<summary>
+<span class="resource"><strong dir="auto">Studio profile</strong>
+<span class="scope"><svg class="icon path-icon" aria-hidden="true"><use href="#icon-path"/></svg>Path</span></span>
+<span class="before"><small>Before</small>No matching allow entry</span>
+<span class="direction" aria-hidden="true">→</span>
+<span class="after"><small>After</small>ACL unavailable</span>
+<span class="decision">Open</span><svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
+</summary><dl class="record"><div><dt>ID</dt><dd><span class="copy-id"><code dir="ltr">00000000000000000000000000000002</code><button type="button" class="copy" hidden>Copy ID</button></span></dd></div><div><dt>Owner</dt><dd dir="auto">—</dd></div><div><dt>Next review</dt><dd dir="auto">—</dd></div><div><dt>Justification</dt><dd dir="auto">—</dd></div></dl></details></div></section><section class="changes" id="scope_to_review">
+<h2>Scope to review <span>1</span></h2><p>Check why the resource is missing from the later audit.</p><div class="change-list"><details class="change" id="row-0000000000000000000000000000000d" data-row="0000000000000000000000000000000d" data-owner="" data-status="open" data-due="unscheduled" data-date="">
+<summary>
+<span class="resource"><strong dir="auto">Training workspace</strong>
+<span class="scope"><svg class="icon path-icon" aria-hidden="true"><use href="#icon-path"/></svg>Path</span></span>
+<span class="before"><small>Before</small>Allow entry found</span>
+<span class="direction" aria-hidden="true">→</span>
+<span class="after"><small>After</small>Outside this audit</span>
+<span class="decision">Open</span><svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
+</summary><dl class="record"><div><dt>ID</dt><dd><span class="copy-id"><code dir="ltr">0000000000000000000000000000000d</code><button type="button" class="copy" hidden>Copy ID</button></span></dd></div><div><dt>Owner</dt><dd dir="auto">—</dd></div><div><dt>Next review</dt><dd dir="auto">—</dd></div><div><dt>Justification</dt><dd dir="auto">—</dd></div></dl></details></div></section><section class="changes" id="new_resource">
+<h2>New resource <span>1</span></h2><p>Check whether the review scope expanded.</p><div class="change-list"><details class="change" id="row-00000000000000000000000000000007" data-row="00000000000000000000000000000007" data-owner="" data-status="open" data-due="unscheduled" data-date="">
+<summary>
+<span class="resource"><strong dir="auto">Editorial team</strong>
+<span class="scope"><svg class="icon object-icon" aria-hidden="true"><use href="#icon-object"/></svg>AD object</span></span>
+<span class="before"><small>Before</small>Outside this audit</span>
+<span class="direction" aria-hidden="true">→</span>
+<span class="after"><small>After</small>Allow entry found</span>
+<span class="decision">Open</span><svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
+</summary><dl class="record"><div><dt>ID</dt><dd><span class="copy-id"><code dir="ltr">00000000000000000000000000000007</code><button type="button" class="copy" hidden>Copy ID</button></span></dd></div><div><dt>Owner</dt><dd dir="auto">—</dd></div><div><dt>Next review</dt><dd dir="auto">—</dd></div><div><dt>Justification</dt><dd dir="auto">—</dd></div></dl></details></div></section><section class="changes" id="evidence_changed">
+<h2>Evidence changed <span>2</span></h2><p>Review the new observation with the owner.</p><div class="change-list"><details class="change" id="row-00000000000000000000000000000001" data-row="00000000000000000000000000000001" data-owner="Studio operations" data-status="needs_review" data-due="overdue" data-date="2027-01-15">
+<summary>
+<span class="resource"><strong dir="auto">Studio shared folder</strong>
+<span class="scope"><svg class="icon path-icon" aria-hidden="true"><use href="#icon-path"/></svg>Path</span></span>
+<span class="before"><small>Before</small>No matching allow entry</span>
+<span class="direction" aria-hidden="true">→</span>
+<span class="after"><small>After</small>Allow entry found</span>
+<span class="decision attention">Needs review<small>Overdue</small></span><svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
+</summary><dl class="record"><div><dt>ID</dt><dd><span class="copy-id"><code dir="ltr">00000000000000000000000000000001</code><button type="button" class="copy" hidden>Copy ID</button></span></dd></div><div><dt>Owner</dt><dd dir="auto">Studio operations</dd></div><div><dt>Next review</dt><dd dir="auto">2027-01-15</dd></div><div><dt>Justification</dt><dd dir="auto">The owner confirmed the change.</dd></div><div><dt>Previous decision</dt><dd dir="auto">Resolved</dd></div></dl></details><details class="change" id="row-00000000000000000000000000000004" data-row="00000000000000000000000000000004" data-owner="" data-status="open" data-due="unscheduled" data-date="">
+<summary>
+<span class="resource"><strong dir="auto">Printing service</strong>
+<span class="scope"><svg class="icon object-icon" aria-hidden="true"><use href="#icon-object"/></svg>AD object</span></span>
+<span class="before"><small>Before</small>ACL unavailable</span>
+<span class="direction" aria-hidden="true">→</span>
+<span class="after"><small>After</small>Allow entry found</span>
+<span class="decision">Open</span><svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
+</summary><dl class="record"><div><dt>ID</dt><dd><span class="copy-id"><code dir="ltr">00000000000000000000000000000004</code><button type="button" class="copy" hidden>Copy ID</button></span></dd></div><div><dt>Owner</dt><dd dir="auto">—</dd></div><div><dt>Next review</dt><dd dir="auto">—</dd></div><div><dt>Justification</dt><dd dir="auto">—</dd></div></dl></details></div></section><section class="changes" id="unchanged">
+<h2>Unchanged <span>8</span></h2><p>The same finding was recorded. The underlying ACL may still have changed.</p><div class="change-list"><details class="change" id="row-00000000000000000000000000000003" data-row="00000000000000000000000000000003" data-owner="" data-status="open" data-due="unscheduled" data-date="">
+<summary>
+<span class="resource"><strong dir="auto">Design archive</strong>
+<span class="scope"><svg class="icon path-icon" aria-hidden="true"><use href="#icon-path"/></svg>Path</span></span>
+<span class="before"><small>Before</small>No matching allow entry</span>
+<span class="direction" aria-hidden="true">→</span>
+<span class="after"><small>After</small>No matching allow entry</span>
+<span class="decision">Open</span><svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
+</summary><dl class="record"><div><dt>ID</dt><dd><span class="copy-id"><code dir="ltr">00000000000000000000000000000003</code><button type="button" class="copy" hidden>Copy ID</button></span></dd></div><div><dt>Owner</dt><dd dir="auto">—</dd></div><div><dt>Next review</dt><dd dir="auto">—</dd></div><div><dt>Justification</dt><dd dir="auto">—</dd></div></dl></details><details class="change" id="row-00000000000000000000000000000005" data-row="00000000000000000000000000000005" data-owner="" data-status="open" data-due="unscheduled" data-date="">
+<summary>
+<span class="resource"><strong dir="auto">Finance records</strong>
+<span class="scope"><svg class="icon path-icon" aria-hidden="true"><use href="#icon-path"/></svg>Path</span></span>
+<span class="before"><small>Before</small>Allow and deny entries</span>
+<span class="direction" aria-hidden="true">→</span>
+<span class="after"><small>After</small>Allow and deny entries</span>
+<span class="decision">Open</span><svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
+</summary><dl class="record"><div><dt>ID</dt><dd><span class="copy-id"><code dir="ltr">00000000000000000000000000000005</code><button type="button" class="copy" hidden>Copy ID</button></span></dd></div><div><dt>Owner</dt><dd dir="auto">—</dd></div><div><dt>Next review</dt><dd dir="auto">—</dd></div><div><dt>Justification</dt><dd dir="auto">—</dd></div></dl></details><details class="change" id="row-00000000000000000000000000000006" data-row="00000000000000000000000000000006" data-owner="" data-status="open" data-due="unscheduled" data-date="">
+<summary>
+<span class="resource"><strong dir="auto">Operations team</strong>
+<span class="scope"><svg class="icon object-icon" aria-hidden="true"><use href="#icon-object"/></svg>AD object</span></span>
+<span class="before"><small>Before</small>No matching allow entry</span>
+<span class="direction" aria-hidden="true">→</span>
+<span class="after"><small>After</small>No matching allow entry</span>
+<span class="decision">Open</span><svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
+</summary><dl class="record"><div><dt>ID</dt><dd><span class="copy-id"><code dir="ltr">00000000000000000000000000000006</code><button type="button" class="copy" hidden>Copy ID</button></span></dd></div><div><dt>Owner</dt><dd dir="auto">—</dd></div><div><dt>Next review</dt><dd dir="auto">—</dd></div><div><dt>Justification</dt><dd dir="auto">—</dd></div></dl></details><details class="change" id="row-00000000000000000000000000000008" data-row="00000000000000000000000000000008" data-owner="" data-status="open" data-due="unscheduled" data-date="">
+<summary>
+<span class="resource"><strong dir="auto">Production profile</strong>
+<span class="scope"><svg class="icon path-icon" aria-hidden="true"><use href="#icon-path"/></svg>Path</span></span>
+<span class="before"><small>Before</small>No matching allow entry</span>
+<span class="direction" aria-hidden="true">→</span>
+<span class="after"><small>After</small>No matching allow entry</span>
+<span class="decision">Open</span><svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
+</summary><dl class="record"><div><dt>ID</dt><dd><span class="copy-id"><code dir="ltr">00000000000000000000000000000008</code><button type="button" class="copy" hidden>Copy ID</button></span></dd></div><div><dt>Owner</dt><dd dir="auto">—</dd></div><div><dt>Next review</dt><dd dir="auto">—</dd></div><div><dt>Justification</dt><dd dir="auto">—</dd></div></dl></details><details class="change" id="row-00000000000000000000000000000009" data-row="00000000000000000000000000000009" data-owner="" data-status="open" data-due="unscheduled" data-date="">
+<summary>
+<span class="resource"><strong dir="auto">Research archive</strong>
+<span class="scope"><svg class="icon path-icon" aria-hidden="true"><use href="#icon-path"/></svg>Path</span></span>
+<span class="before"><small>Before</small>Local path only</span>
+<span class="direction" aria-hidden="true">→</span>
+<span class="after"><small>After</small>Local path only</span>
+<span class="decision">Open</span><svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
+</summary><dl class="record"><div><dt>ID</dt><dd><span class="copy-id"><code dir="ltr">00000000000000000000000000000009</code><button type="button" class="copy" hidden>Copy ID</button></span></dd></div><div><dt>Owner</dt><dd dir="auto">—</dd></div><div><dt>Next review</dt><dd dir="auto">—</dd></div><div><dt>Justification</dt><dd dir="auto">—</dd></div></dl></details><details class="change" id="row-0000000000000000000000000000000a" data-row="0000000000000000000000000000000a" data-owner="" data-status="open" data-due="unscheduled" data-date="">
+<summary>
+<span class="resource"><strong dir="auto">Guest services</strong>
+<span class="scope"><svg class="icon object-icon" aria-hidden="true"><use href="#icon-object"/></svg>AD object</span></span>
+<span class="before"><small>Before</small>No matching allow entry</span>
+<span class="direction" aria-hidden="true">→</span>
+<span class="after"><small>After</small>No matching allow entry</span>
+<span class="decision">Open</span><svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
+</summary><dl class="record"><div><dt>ID</dt><dd><span class="copy-id"><code dir="ltr">0000000000000000000000000000000a</code><button type="button" class="copy" hidden>Copy ID</button></span></dd></div><div><dt>Owner</dt><dd dir="auto">—</dd></div><div><dt>Next review</dt><dd dir="auto">—</dd></div><div><dt>Justification</dt><dd dir="auto">—</dd></div></dl></details><details class="change" id="row-0000000000000000000000000000000b" data-row="0000000000000000000000000000000b" data-owner="" data-status="open" data-due="unscheduled" data-date="">
+<summary>
+<span class="resource"><strong dir="auto">Studio laptops</strong>
+<span class="scope"><svg class="icon object-icon" aria-hidden="true"><use href="#icon-object"/></svg>AD object</span></span>
+<span class="before"><small>Before</small>No matching allow entry</span>
+<span class="direction" aria-hidden="true">→</span>
+<span class="after"><small>After</small>No matching allow entry</span>
+<span class="decision">Open</span><svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
+</summary><dl class="record"><div><dt>ID</dt><dd><span class="copy-id"><code dir="ltr">0000000000000000000000000000000b</code><button type="button" class="copy" hidden>Copy ID</button></span></dd></div><div><dt>Owner</dt><dd dir="auto">—</dd></div><div><dt>Next review</dt><dd dir="auto">—</dd></div><div><dt>Justification</dt><dd dir="auto">—</dd></div></dl></details><details class="change" id="row-0000000000000000000000000000000c" data-row="0000000000000000000000000000000c" data-owner="" data-status="open" data-due="unscheduled" data-date="">
+<summary>
+<span class="resource"><strong dir="auto">Library group</strong>
+<span class="scope"><svg class="icon object-icon" aria-hidden="true"><use href="#icon-object"/></svg>AD object</span></span>
+<span class="before"><small>Before</small>No matching allow entry</span>
+<span class="direction" aria-hidden="true">→</span>
+<span class="after"><small>After</small>No matching allow entry</span>
+<span class="decision">Open</span><svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
+</summary><dl class="record"><div><dt>ID</dt><dd><span class="copy-id"><code dir="ltr">0000000000000000000000000000000c</code><button type="button" class="copy" hidden>Copy ID</button></span></dd></div><div><dt>Owner</dt><dd dir="auto">—</dd></div><div><dt>Next review</dt><dd dir="auto">—</dd></div><div><dt>Justification</dt><dd dir="auto">—</dd></div></dl></details></div></section>
+<footer id="guide"><div class="guide-head"><h2>Reading guide</h2><a href="#top">Back to top<svg class="icon up-icon" aria-hidden="true"><use href="#icon-up"/></svg></a></div>
+<p>Overlap is the share of distinct resources found in both audits. Scope differences count those seen only once. An ACL change alone cannot confirm a fix. Verify effective access separately.</p></footer>
+</article></div></div></main><script>// Progressive offline controls. All input is inert text, including the search index.
+(() => {
+  "use strict";
+  const one = selector => document.querySelector(selector);
+  const fr = document.documentElement.lang === "fr";
+  const label = (en, french) => fr ? french : en;
+  const create = (tag, text) => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    return node;
+  };
+  const normalize = text => text.normalize("NFC").trim().toLowerCase();
+  const exportId = document.body.dataset.export;
+  const jump = one(".jump");
+  if (jump) {
+    const input = one("#page-number");
+    const go = () => {
+      if (!input.reportValidity()) return;
+      const number = Number(jump.dataset.start) + input.valueAsNumber - 1;
+      location.assign("page-" + String(number).padStart(5, "0") + "-" + exportId + ".html");
+    };
+    jump.hidden = false;
+    jump.querySelector("button").addEventListener("click", go);
+    input.addEventListener("keydown", event => { if (event.key === "Enter") go(); });
+  }
+
+  function reveal() {
+    const row = document.getElementById(location.hash.slice(1));
+    if (row && row.matches("details[data-row]")) {
+      row.open = true;
+      row.scrollIntoView({block: "center"});
+    }
+  }
+  window.addEventListener("hashchange", reveal);
+  reveal();
+
+  document.querySelectorAll("button.copy").forEach(button => { button.hidden = false; });
+  document.addEventListener("click", async event => {
+    const button = event.target.closest("button.copy");
+    if (!button) return;
+    const code = button.previousElementSibling;
+    const original = label("Copy ID", "Copier l’identifiant");
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      button.textContent = label("Copied", "Copié");
+    } catch {
+      const selection = window.getSelection();
+      selection.selectAllChildren(code);
+      button.textContent = label("Selected · Ctrl/Cmd+C", "Sélectionné · Ctrl/Cmd+C");
+    }
+    setTimeout(() => { button.textContent = original; }, 2500);
+  });
+
+  const tools = one("#tools");
+  if (!tools) return;
+  const catalog = one("#catalog");
+  const owner = one("#owner");
+  const status = one("#status");
+  const due = one("#due");
+  const query = one("#query");
+  const type = one(".type-filter select");
+  const matches = one("#matches");
+  const hits = one("#hits");
+  const more = one("#more");
+  const unassigned = label("Unassigned", "Sans responsable");
+  const pageSize = 50;
+  // [ID, label, evidence, relative file, owner, status, deadline bucket, date]
+  function readCatalog(template) {
+    const index = JSON.parse(template.content.textContent);
+    template.remove();
+    for (const row of index.rows) {
+      row[2] = index.evidence[row[2]];
+      row[3] = index.files[row[3]];
+      if (row.length === 5) {
+        const review = index.reviews[row.pop()];
+        row.push(...review);
+      }
+    }
+    return index.rows;
+  }
+  const rows = catalog ? readCatalog(catalog) :
+    Array.from(document.querySelectorAll("details[data-row]"), el => {
+      const data = el.dataset;
+      return [data.row, el.querySelector("strong").textContent,
+        el.querySelector("summary").textContent, el,
+        data.owner, data.status, data.due, data.date];
+    });
+  const names = select => select ? new Map(Array.from(select.options, o => [o.value, o.textContent])) : new Map();
+  const statuses = names(status);
+  const deadlines = names(due);
+  if (owner) {
+    const owners = new Set(rows.map(row => row[4] || ""));
+    if (owners.size <= 500) {
+      for (const name of Array.from(owners).sort()) {
+        owner.add(new Option(name || unassigned, "o:" + name));
+      }
+    } else {
+      const field = document.createElement("input");
+      field.type = "search";
+      field.id = "owner";
+      field.placeholder = label("Owner name", "Nom du responsable");
+      field.autocomplete = "off";
+      owner.replaceWith(field);
+    }
+  }
+  const ownerField = one("#owner");
+  const searchable = rows.map(r => normalize([r[0], r[1], r[2], r[4], statuses.get(r[5]), deadlines.get(r[6]), r[7]].join(" ")));
+  const menu = new Map(Array.from(document.querySelectorAll(".menu a"), a => [a.hash, a]));
+  let filtered = [];
+  function showPage(number) {
+    const first = number * pageSize;
+    const pages = Math.ceil(filtered.length / pageSize);
+    const fragment = document.createDocumentFragment();
+    for (const [id, name, evidence, file, reviewer, state, deadline, date] of filtered.slice(first, first + pageSize)) {
+      const link = create("a", "");
+      // Only generated local filenames from this export can be destinations.
+      if (!/^page-[0-9]+-[a-f0-9]{32}\.html$/.test(file) || !file.endsWith("-" + exportId + ".html")) continue;
+      link.href = file + "#row-" + encodeURIComponent(id);
+      const summary = create("span", "");
+      summary.append(create("strong", name), create("small", evidence), create("code", id));
+      link.append(summary);
+      if (state) {
+        const notes = [reviewer || unassigned, statuses.get(state), deadlines.get(deadline), date].filter(Boolean);
+        link.append(create("span", notes.join(" · ")));
+        if (deadline === "overdue" || state === "needs_review") link.className = "attention";
+      }
+      fragment.append(link);
+    }
+    hits.replaceChildren(fragment);
+    hits.hidden = !filtered.length;
+    more.hidden = pages < 2;
+    more.replaceChildren();
+    function move(n) {
+      showPage(n);
+      tools.scrollIntoView({block: "start"});
+    }
+    for (const n of Array.from(new Set([0, number-2, number-1, number, number+1, number+2, pages-1])).sort((a,b) => a-b)) {
+      if (n < 0 || n >= pages) continue;
+      const button = create("button", String(n + 1));
+      if (n === number) button.setAttribute("aria-current", "page");
+      button.addEventListener("click", () => move(n));
+      more.append(button);
+    }
+    if (pages > 1) {
+      const target = document.createElement("input");
+      Object.assign(target, {type:"number", min:"1", max:String(pages), value:String(number + 1), required:true});
+      target.setAttribute("aria-label", label("Results page", "Page de résultats"));
+      const go = create("button", label("Go", "Aller"));
+      const open = () => { if (target.reportValidity()) move(target.valueAsNumber - 1); };
+      target.addEventListener("keydown", e => { if (e.key === "Enter") open(); });
+      go.addEventListener("click", open);
+      more.append(target, go);
+    }
+  }
+
+  function filter() {
+    const text = normalize(query.value);
+    const selected = ownerField ? ownerField.value : "";
+    const byName = selected && ownerField.tagName !== "SELECT";
+    const ownerQuery = byName ? normalize(selected) : "";
+    const state = status ? status.value : "";
+    const when = due ? due.value : "";
+    const category = one('input[name="filter"]:checked')?.id || "all";
+    const scope = type ? type.value : "both";
+    filtered = [];
+    rows.forEach((row, i) => {
+      const person = row[4] || "";
+      const byOwner = !selected || (byName ?
+        normalize(person || unassigned).includes(ownerQuery) : "o:" + person === selected);
+      const match = byOwner && (!state || state === row[5]) && (!when || when === row[6]) &&
+        (!text || searchable[i].includes(text));
+      if (!catalog) {
+        const el = row[3];
+        el.classList.toggle("filtered-out", !match);
+        if (category !== "all" && !el.classList.contains(category)) return;
+        if (scope !== "both" && !el.classList.contains(scope)) return;
+      }
+      if (match) filtered.push(row);
+    });
+    if (catalog) {
+      showPage(0);
+    } else {
+      document.querySelectorAll("section.changes").forEach(section => {
+        const count = section.querySelectorAll("details:not(.filtered-out)").length;
+        section.classList.toggle("filtered-out", !count);
+        const counter = section.querySelector("h2 span");
+        if (!counter.dataset.total) counter.dataset.total = counter.textContent;
+        counter.textContent = String(count) === counter.dataset.total ?
+          counter.dataset.total : count + " / " + counter.dataset.total;
+        const link = menu.get("#" + section.id);
+        link.hidden = !count;
+        link.querySelector("span").textContent = count;
+      });
+    }
+    matches.textContent = filtered.length ? filtered.length + " / " + rows.length :
+      label("No matches", "Aucun résultat");
+  }
+  let wait;
+  tools.addEventListener("input", event => {
+    if (event.target.tagName !== "INPUT") return;
+    clearTimeout(wait);
+    wait = setTimeout(filter, 90);
+  });
+  document.addEventListener("change", event => {
+    if (event.target.matches("select, input[type=radio]")) {
+      clearTimeout(wait);
+      filter();
+    }
+  });
+  one("#clear").addEventListener("click", () => {
+    clearTimeout(wait);
+    tools.querySelectorAll("input, select").forEach(field => { field.value = ""; });
+    if (type) type.value = "both";
+    if (one("#all")) one("#all").checked = true;
+    filter();
+    query.focus();
+  });
+  tools.hidden = false;
+  filter();
+})();
+</script></body></html>

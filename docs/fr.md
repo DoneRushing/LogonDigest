@@ -39,7 +39,9 @@ Dans le second audit, le dossier du studio n’a plus d’autorisation correspon
 
 Le recouvrement correspond aux 11 ressources communes sur les 13 ressources distinctes, soit 84,6 %. Un avertissement signale un recouvrement nul, une différence de sources ou de paramètres, ou des dates inversées. Les identités ambiguës sont comptées séparément des doublons et exclues de la couverture.
 
-Une décision clôturée dont le constat change passe **À revalider**. La décision précédente, le responsable, la justification et l’échéance restent visibles. Utilise `--tracking ancien.json --save-tracking suivant.json` pour conserver l’alerte au prochain audit. Seul un statut explicite via `track --status` permet de la lever. Les anciens registres v1 restent lisibles. Les nouvelles copies sont au format v2.
+Une décision clôturée dont le constat change passe **À revalider**. Dans la [démo de suivi en anglais](../examples/review.html), sélectionne **Needs review** et **Overdue**, puis déplie **Studio shared folder**. La décision précédente, le responsable, la justification et l’échéance restent visibles.
+
+Utilise `--tracking ancien.json --save-tracking suivant.json` pour conserver l’alerte au prochain audit. Seul un statut explicite via `track --status` permet de la lever. Les anciens registres v1 restent lisibles. Les nouvelles copies sont au format v2.
 
 Les filtres par responsable, statut et échéance fonctionnent sur la comparaison avec suivi. Le rapport affiche les retards à la date locale d’export ou à celle fixée par `--as-of 2026-12-31`. Régénère le rapport pour actualiser les alertes. Aucun message n’est envoyé.
 
