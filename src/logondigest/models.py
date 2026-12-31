@@ -1,6 +1,6 @@
 """One vocabulary for reports and non-traversable graph annotations."""
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from enum import Enum
 
 
@@ -81,6 +81,24 @@ class Observation:
 
 
 @dataclass(frozen=True)
+class AuditContext:
+    """Optional v2 source metadata. Never include a host, domain name or credential."""
+
+    observed_on: str
+    source_id: str
+    mode: str
+    file_acls: bool
+    policies: bool
+
+    @property
+    def settings(self) -> tuple[str, bool, bool]:
+        return self.mode, self.file_acls, self.policies
+
+    def as_dict(self) -> dict[str, object]:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
 class Report:
     items: tuple[Observation, ...]
     synthetic: bool = False
@@ -88,6 +106,7 @@ class Report:
     collection: Collection = Collection.UNKNOWN
     duplicates: int = 0
     ambiguous_records: int = 0
+    context: AuditContext | None = None
 
     def as_dict(self) -> dict[str, object]:
         data: dict[str, object] = {
@@ -104,4 +123,6 @@ class Report:
             )
             if self.ambiguous_records:
                 data["ambiguous_records"] = self.ambiguous_records
+            if self.context:
+                data["context"] = self.context.as_dict()
         return data

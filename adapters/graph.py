@@ -89,6 +89,9 @@ def _object_records(objs):
             if value and contexts.setdefault((key, field), value) != value:
                 uncertain.add(key)
         if key in by_id:
+            if not sid:
+                # A repeated name with no SID on either row is not a verified duplicate.
+                uncertain.add(key)
             if _one(by_id[key].get("sd")) != _one(row.get("sd")):
                 conflicts.add(key)
         else:

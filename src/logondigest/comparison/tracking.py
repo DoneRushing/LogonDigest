@@ -1,7 +1,6 @@
 """Local human decisions kept separate from observed evidence and computed changes."""
 
 import json
-import re
 from dataclasses import dataclass, replace
 from datetime import date
 from enum import Enum
@@ -9,7 +8,7 @@ from pathlib import Path
 
 from ..exceptions import InvalidReport
 from ..models import Subject
-from ..validation import VALID_REASONS, identifier, read_json
+from ..validation import VALID_REASONS, identifier, parse_date, read_json
 from .changes import Comparison
 
 LEGACY = "logondigest.tracking/1"
@@ -34,15 +33,6 @@ class Due(str, Enum):
     TODAY = "today"
     UPCOMING = "upcoming"
     UNSCHEDULED = "unscheduled"
-
-
-def parse_date(value: str) -> date:
-    try:
-        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
-            raise ValueError
-        return date.fromisoformat(value)
-    except ValueError:
-        raise InvalidReport("Use YYYY-MM-DD for review dates.") from None
 
 
 @dataclass(frozen=True)

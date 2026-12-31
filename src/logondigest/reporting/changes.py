@@ -153,7 +153,9 @@ def write_comparison(
         timeline.append(f"{date_label} · {today.isoformat()}")
         notes.append(tracking.alerts(result, today, fr))
     metrics += (
-        '<div class="timeline">' + "".join(f"<span>{part}</span>" for part in timeline) + "</div>"
+        '<div class="timeline">'
+        + "".join(f"<span>{escape(part)}</span>" for part in timeline)
+        + "</div>"
     )
     guide = (
         "Le recouvrement est la part de ressources communes parmi toutes les ressources distinctes des deux audits. Un changement d’ACL ne prouve pas une correction. Vérifiez les accès effectifs séparément."

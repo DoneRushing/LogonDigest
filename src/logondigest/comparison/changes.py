@@ -7,7 +7,7 @@ from enum import Enum
 from functools import cached_property
 
 from ..exceptions import InvalidReport
-from ..models import Collection, Observation, Permission, Reason, Report, Subject
+from ..models import AuditContext, Collection, Observation, Permission, Reason, Report, Subject
 from . import percentage
 
 
@@ -47,6 +47,8 @@ class Comparison:
     items: tuple[Change, ...]
     ambiguous_before: int = 0
     ambiguous_after: int = 0
+    before_context: AuditContext | None = None
+    after_context: AuditContext | None = None
 
     @cached_property
     def common(self) -> int:
@@ -61,9 +63,19 @@ class Comparison:
         before = len(self.items) - counts[Kind.NEW]
         after = len(self.items) - counts[Kind.SCOPE]
         details = f"{self.common}/{len(self.items)}" if self.items else ("N/D" if fr else "N/A")
+        earlier = f" ({self.before_context.observed_on})" if self.before_context else ""
+        later = f" ({self.after_context.observed_on})" if self.after_context else ""
         if fr:
-            return [f"Avant · {before}", f"Après · {after}", f"Ressources communes · {details}"]
-        return [f"Before · {before}", f"After · {after}", f"Shared resources · {details}"]
+            return [
+                f"Avant · {before}{earlier}",
+                f"Après · {after}{later}",
+                f"Ressources communes · {details}",
+            ]
+        return [
+            f"Before · {before}{earlier}",
+            f"After · {after}{later}",
+            f"Shared resources · {details}",
+        ]
 
     def scope_note(self, fr: bool) -> str:
         notes = []
@@ -74,6 +86,30 @@ class Comparison:
                 "Aucune ressource commune. Vérifiez le périmètre avant de conclure."
                 if fr
                 else "No shared resources. Check the review scope before drawing conclusions."
+            )
+        first, second = self.before_context, self.after_context
+        if first and second:
+            if first.source_id != second.source_id:
+                notes.append(
+                    "Sources différentes. Vérifiez le périmètre des deux audits."
+                    if fr
+                    else "Different source sets. Verify the scope of both audits."
+                )
+            if first.settings != second.settings:
+                notes.append(
+                    "Paramètres de collecte différents." if fr else "Collection settings differ."
+                )
+            if first.observed_on > second.observed_on:
+                notes.append(
+                    "Dates inversées. Vérifiez l’ordre des audits."
+                    if fr
+                    else "Dates are reversed. Check the order of the audits."
+                )
+        elif first or second:
+            notes.append(
+                "Contexte de collecte manquant pour un audit."
+                if fr
+                else "Collection context is missing from one audit."
             )
         if self.ambiguous_before or self.ambiguous_after:
             intro = (
@@ -101,6 +137,10 @@ class Comparison:
                 "union": len(self.items),
                 "ratio": self.common / len(self.items) if self.items else None,
                 "no_shared_resources": self.common == 0,
+            },
+            "context": {
+                "before": self.before_context.as_dict() if self.before_context else None,
+                "after": self.after_context.as_dict() if self.after_context else None,
             },
             "ambiguous_records": {"before": self.ambiguous_before, "after": self.ambiguous_after},
             "counts": {kind.value: counts[kind] for kind in Kind},
@@ -162,4 +202,6 @@ def compare(before: Report, after: Report) -> Comparison:
         tuple(items),
         before.ambiguous_records,
         after.ambiguous_records,
+        before.context,
+        after.context,
     )

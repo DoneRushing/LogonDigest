@@ -3,12 +3,13 @@
 import json
 import re
 import unicodedata
+from datetime import date
 from pathlib import Path
 from typing import Any
 
 from .config import local_path
 from .exceptions import InvalidReport
-from .models import Collection, Observation, Reason, Report, Subject
+from .models import AuditContext, Collection, Observation, Reason, Report, Subject
 
 MAX_BYTES = 16 * 1024 * 1024
 INHERITED_ACE = 0x10
@@ -21,6 +22,37 @@ VALID_REASONS = {
     Subject.PATH: set(Reason) - {Reason.MISSING, Reason.PARSE_ERROR},
     Subject.OBJECT: set(Reason) - {Reason.LOCAL, Reason.SKIPPED},
 }
+
+
+def parse_date(value: object) -> date:
+    try:
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+            raise ValueError
+        return date.fromisoformat(value)
+    except ValueError:
+        raise InvalidReport("Use YYYY-MM-DD for review dates.") from None
+
+
+def _context(value: object) -> AuditContext:
+    required = {"observed_on", "source_id", "mode", "file_acls", "policies"}
+    if not isinstance(value, dict) or set(value) != required:
+        raise InvalidReport("Expected a complete audit context.")
+    mode, acls, policies = value["mode"], value["file_acls"], value["policies"]
+    if (
+        mode not in ("all", "paths", "objects")
+        or type(acls) is not bool
+        or type(policies) is not bool
+        or (mode == "objects" and acls)
+        or (policies and not acls)
+    ):
+        raise InvalidReport("Inconsistent collection settings.")
+    return AuditContext(
+        parse_date(value["observed_on"]).isoformat(),
+        identifier(value["source_id"], "source ID"),
+        mode,
+        acls,
+        policies,
+    )
 
 
 def inherited(flags: int) -> bool:
@@ -100,9 +132,7 @@ def _parse(data: dict[str, Any]) -> Report:
     if (
         data.get("format") not in (V1, V2)
         or (
-            set(data) not in (V2_FIELDS, V2_FIELDS | {"ambiguous_records"})
-            if v2
-            else set(data) != COMMON
+            set(data) - {"ambiguous_records", "context"} != V2_FIELDS if v2 else set(data) != COMMON
         )
         or not isinstance(data["synthetic"], bool)
         or not isinstance(data["items"], list)
@@ -123,11 +153,21 @@ def _parse(data: dict[str, Any]) -> Report:
         ambiguous = data.get("ambiguous_records", 0)
         if type(ambiguous) is not int or ambiguous < 0:
             raise InvalidReport("Invalid ambiguous record count.")
+    context = _context(data["context"]) if "context" in data else None
     rows = []
     labels: set[tuple[Subject, str]] = set()
     seen: set[str] = set()
     for index, row in enumerate(data["items"]):
         item = _item(row, index, v2)
+        if context:
+            if context.mode not in ("all", item.scope.value + "s"):
+                raise InvalidReport(f"Resource outside the recorded scope at items[{index}].")
+            if (
+                item.scope is Subject.PATH
+                and item.reason is not Reason.LOCAL
+                and ((item.reason is Reason.SKIPPED) == context.file_acls)
+            ):
+                raise InvalidReport(f"File review conflicts with audit settings at items[{index}].")
         key = (item.scope, unicodedata.normalize("NFC", item.label.strip()).casefold())
         if key in labels:
             raise InvalidReport(f"Duplicate observation label at items[{index}].label.")
@@ -137,7 +177,7 @@ def _parse(data: dict[str, Any]) -> Report:
                 raise InvalidReport(f"Duplicate resource ID at items[{index}].id.")
             seen.add(item.resource_id)
         rows.append(item)
-    return Report(tuple(rows), data["synthetic"], space, state, duplicates, ambiguous)
+    return Report(tuple(rows), data["synthetic"], space, state, duplicates, ambiguous, context)
 
 
 def load_report(path: Path) -> Report:

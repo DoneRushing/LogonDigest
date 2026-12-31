@@ -10,7 +10,7 @@ from . import __version__
 from .arguments import SafeParser
 from .comparison import summarize
 from .comparison.changes import Kind, compare
-from .comparison.tracking import Due, Status, carry_forward, load_tracking, parse_date
+from .comparison.tracking import Due, Status, carry_forward, load_tracking
 from .demo import demo, later_demo
 from .exceptions import AuditError
 from .models import Collection
@@ -18,7 +18,7 @@ from .reporting.changes import LABELS, write_comparison
 from .reporting.files import check_outputs, write_text
 from .reporting.large import write_html
 from .reporting.pages import INLINE_LIMIT, bundle_paths
-from .validation import encode_report, load_report
+from .validation import encode_report, load_report, parse_date
 
 
 def parser() -> argparse.ArgumentParser:

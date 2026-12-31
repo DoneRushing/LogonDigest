@@ -54,6 +54,8 @@ def test_unknown_does_not_upgrade_a_record_and_conflicts_propagate():
     assert review([{"dn": "a", "sid": "  ", "sd": b"sample"}]).items[0].reason is Reason.PARTIAL
     with pytest.raises(AuditError):
         review([{"sid": "  ", "dn": " "}])
+    unnamed = review([{"dn": "Repeated"}, {"dn": " repeated "}])
+    assert not unnamed.items and unnamed.ambiguous_records == 2 and unnamed.duplicates == 0
     known = {"dn": "name", "sid": "same", "sd": b"sample"}
     equivalent = review([known, {**known, "sid": " SAME ", "dn": " Name "}])
     assert len(equivalent.items) == equivalent.duplicates == 1
@@ -127,3 +129,35 @@ def test_non_posix_still_validates_length(monkeypatch):
     identity.identity_path().write_bytes(first + b"x")
     with pytest.raises(AuditError, match="Invalid identity key"):
         identity.load_identity_key()
+
+
+def test_source_reference_is_order_independent_and_private(tmp_path):
+    def generate(name, domains):
+        path = tmp_path / name
+        sources = [
+            {"domain": domain, "objs": [], "ldif": "", "attrmap": {}, "rightsmap": {}, "gpo": []}
+            for domain in domains
+        ]
+        with patch.object(cli, "_collect_target", side_effect=sources):
+            assert (
+                cli.main(
+                    [
+                        "--dc",
+                        ",".join(f"replica{i}.invalid" for i in range(len(domains))),
+                        "--user",
+                        "fixture",
+                        "--no-acl",
+                        "--audit",
+                        str(path),
+                    ]
+                )
+                == 0
+            )
+        assert "replica" not in path.read_text() and "invalid" not in path.read_text()
+        context = load_report(path).context
+        assert context.mode == "all" and not context.file_acls and not context.policies
+        return context.source_id
+
+    original = generate("a", ["first.invalid", "second.invalid"])
+    assert generate("b", ["SECOND.invalid", "first.invalid", "first.invalid"]) == original
+    assert generate("c", ["first.invalid"]) != original

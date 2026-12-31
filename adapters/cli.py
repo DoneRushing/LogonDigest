@@ -4,19 +4,22 @@ import getpass
 import json
 import sys
 import warnings
+from dataclasses import replace
+from datetime import date
 from pathlib import Path
 
 from logondigest.arguments import SafeParser
 from logondigest.comparison import summarize
 from logondigest.config import Scope, check_dc, local_path, require_https
 from logondigest.exceptions import AuditError
+from logondigest.models import AuditContext
 from logondigest.reporting.files import check_outputs, write_text
 from logondigest.validation import encode_report
 
 from . import legacy
 from .archive import write_zips, zip_paths
 from .graph import build_payload
-from .identity import load_identity_key
+from .identity import load_identity_key, pseudonym
 from .ingestion import bh_install_schema, bh_login, bh_upload
 
 SCHEMA_PATH = Path(__file__).resolve().parents[1] / "schema" / "schema.json"
@@ -159,6 +162,17 @@ def run(args):
         identity_key=key,
     )
     if args.audit:
+        assert key is not None
+        # Domain sets are independent of host order and replica choice.
+        domains = sorted({r["domain"].strip().casefold() for r in results})
+        context = AuditContext(
+            date.today().isoformat(),
+            pseudonym(key, "source-domains", *domains),
+            args.mode,
+            scope.read_acls,
+            scope.read_gpo,
+        )
+        report = replace(report, context=context)
         write_text(args.audit, encode_report(report))
         print("Local audit written.")
     if out:

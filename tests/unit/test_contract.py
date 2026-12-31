@@ -9,7 +9,7 @@ from logondigest import validation
 from logondigest.comparison import Counts
 from logondigest.demo import demo
 from logondigest.exceptions import InvalidReport
-from logondigest.models import Collection, Observation, Reason, Report, Subject
+from logondigest.models import AuditContext, Collection, Observation, Reason, Report, Subject
 from logondigest.reporting.html import render
 from logondigest.validation import encode_report, load_report
 
@@ -155,3 +155,48 @@ def test_legacy_warning_and_distinct_resource_limit(tmp_path, capsys):
     path.write_text(encode_report(Report(())))
     assert main(["report", str(path)]) == 0
     assert "Distinct resource count unknown" in capsys.readouterr().out
+
+
+CONTEXT = AuditContext("2026-12-31", "e" * 32, "all", True, False)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        None,
+        {},
+        {"mode": "unknown"},
+        {"file_acls": 1},
+        {"policies": 0},
+        {"policies": True, "file_acls": False},
+        {"mode": "objects", "file_acls": True},
+        {"source_id": "name"},
+        {"observed_on": "2026-12-1"},
+        {"host": "example.invalid"},
+    ],
+)
+def test_bad_provenance(schema, bad, tmp_path):
+    data = demo().as_dict()
+    data["context"] = {**CONTEXT.as_dict(), **bad} if bad else bad
+    assert not schema.is_valid(data)
+    path = tmp_path / "audit"
+    path.write_text(json.dumps(data))
+    with pytest.raises(InvalidReport):
+        load_report(path)
+
+
+def test_source_scope_agrees_with_observations(schema, tmp_path):
+    data = replace(demo(), context=CONTEXT)
+    assert schema.is_valid(data.as_dict())
+    path = tmp_path / "audit"
+    path.write_text(encode_report(data))
+    assert load_report(path) == data
+    for context in (replace(CONTEXT, mode="paths"), replace(CONTEXT, file_acls=False)):
+        with pytest.raises(InvalidReport):
+            encode_report(replace(data, context=context))
+    skipped = replace(data.items[0], reason=Reason.SKIPPED)
+    with pytest.raises(InvalidReport):
+        encode_report(replace(data, items=(skipped,)))
+    encode_report(replace(data, items=(skipped,), context=replace(CONTEXT, file_acls=False)))
+    with pytest.raises(InvalidReport):
+        encode_report(replace(data, context=replace(CONTEXT, observed_on="2026-02-29")))

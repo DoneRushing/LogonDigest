@@ -19,7 +19,7 @@ from logondigest.comparison.tracking import (
 )
 from logondigest.demo import demo, later_demo
 from logondigest.exceptions import InvalidReport
-from logondigest.models import Reason, Subject
+from logondigest.models import AuditContext, Reason, Subject
 from logondigest.reporting.changes import write_comparison
 from logondigest.validation import encode_report
 
@@ -251,3 +251,23 @@ def test_overlap_uses_union_and_handles_empty_inputs(tmp_path):
     assert json.loads(blank.to_json())["overlap"]["ratio"] is None
     write_comparison(tmp_path / "empty", blank, "fr")
     assert "Aucune ressource à comparer" in (tmp_path / "empty").read_text()
+
+
+@pytest.mark.parametrize("fr", [True, False])
+def test_scope_and_source_can_change_despite_complete_id_overlap(fr):
+    a = AuditContext("2026-12-31", "a" * 32, "all", True, True)
+    b = replace(a, observed_on="2026-12-30", source_id="b" * 32, policies=False)
+    first, second = replace(demo(), context=a), replace(demo(), context=b)
+    pair = compare(first, second)
+    assert pair.overlap == "100.0%"
+    text = pair.scope_note(fr)
+    assert ("Sources différentes" if fr else "Different source sets") in text
+    assert ("Dates inversées" if fr else "Dates are reversed") in text
+    assert ("Paramètres de collecte" if fr else "Collection settings") in text
+    assert "2026-12-31" in pair.scope_summary(fr)[0]
+    assert "2026-12-30" in pair.scope_summary(fr)[1]
+    result = json.loads(pair.to_json())
+    assert result["context"] == {"before": a.as_dict(), "after": b.as_dict()}
+    assert compare(first, first).scope_note(fr) == ""
+    assert compare(first, demo()).scope_note(fr)
+    assert compare(demo(), second).scope_note(fr)
