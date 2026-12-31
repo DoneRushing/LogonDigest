@@ -6,26 +6,33 @@
 | --- | --- |
 | `src/logondigest/` | Offline CLI, scope validation, evidence model and errors |
 | `src/logondigest/reporting/` | Private file creation, HTML renderer, labels and local assets |
-| `src/logondigest/comparison/` | Coverage totals for paths and objects within a report |
+| `src/logondigest/comparison/` | Unique-resource coverage, evidence transitions and private review decisions |
 | `adapters/` | Source-only directory, graph, legacy file, transport and API integration code |
-| `schema/` | Independently versioned LogonPath extension |
+| `schema/` | Audit JSON contract and independently versioned LogonPath extension |
+| `tools/verify.py` | Local quality checks, build and clean wheel installation |
 | `tests/unit/` | Offline package and input contract tests |
 | `tests/adapters/` | Mocked failure handling, scope boundaries and example consistency |
 
 ## Verification
 
-Run the [development commands](../README.md#development) in a virtual environment. The test suite blocks socket connections, binding and DNS resolution. It does not require credentials, a directory, file server or BloodHound deployment.
+From a repository checkout, install the development extras once with `python -m pip install ".[dev]"` in a virtual environment with `venv` and `ensurepip` available. Run all checks with one command.
 
-The local commands check a 60% aggregate line and branch coverage target and 95% for the offline package. Coverage of the original network adapters is limited. The [BloodHound status definitions](https://github.com/SpecterOps/BloodHound/blob/v9.11.2/packages/javascript/bh-shared-ui/src/utils/jobs.ts#L62-L73) distinguish completed, canceled and partially completed jobs.
+```sh
+python tools/verify.py
+```
+
+The command runs Ruff lint and format checks, mypy, pytest with branch coverage, a build from the source distribution and a clean wheel installation. Tests block socket connections, binding and DNS resolution. No credentials, directory, file server or BloodHound deployment are required. The build reuses the installed development tools and the clean installation uses the local wheel with package indexes disabled.
+
+The minimum combined line and branch coverage is 90% overall, 95% for the offline package and 90% for `adapters/legacy.py`. Tests cover a 100,000-observation round trip, the exact 10,000-row boundary, comparison by stable ID, decision validation and failure handling. The [BloodHound status definitions](https://github.com/SpecterOps/BloodHound/blob/v9.11.2/packages/javascript/bh-shared-ui/src/utils/jobs.ts#L62-L73) distinguish completed, canceled and partially completed jobs.
 
 To refresh demo artifacts, render them into an empty output directory, review the differences and then update the checked-in copies. The CLI intentionally refuses overwrites.
 
 ```sh
-logondigest demo --json audit-demo.json --html report-demo.html
+logondigest demo --json audit.json --after-json audit-after.json --html report.html
 logondigest demo --lang fr --html report-fr.html
 ```
 
-Compare these exports with `examples/audit.json`, `examples/report.html` and `examples/report-fr.html`. The French demo uses localized fictional names. The `report` command preserves the labels in its input.
+Follow the [comparison walkthrough](comparison.md) to generate the decision register and comparison. The verification command checks every generated audit, decision and HTML example byte for byte. The French demo uses localized fictional names. The `report` command preserves the labels in its input.
 
 With JavaScript disabled, select **Indeterminate**. Switching from **Paths** to **AD objects** should change the count from three to zero without changing the coverage. Toggle dark mode using the keyboard. Check both themes on narrow and wide screens. Print the filtered demo in Chromium and verify that the printout has a light background and includes all twelve observations and review steps.
 
@@ -38,8 +45,11 @@ Capture the [English demo](../examples/report.html) in Chromium with the network
 | [Desktop](assets/report.png) | 1220 × 927 | 1.5× | Leave the default view open with all twelve findings visible |
 | [Dark mode](assets/report-dark.png) | 1200 × 736 | 1.5× | Switch to dark mode. Select **Paths** and **Indeterminate**. Expand **Studio profile** and **Finance records** |
 | [Mobile](assets/report-mobile.png) | 390 × 736 | 2× | Select **AD objects** and **Potential**. Expand **Printing service** |
+| [Comparison](assets/comparison.png) | 1366 × 865 | 1× | Open [the comparison](../examples/comparison.html) with the first decision expanded |
 
 Check that the filtered views show three paths and two AD objects respectively. All three views should still show 9/12 assessed.
+
+For large files, open the summary, select a reason and check previous, next and return links with network access disabled. Verify that only the current page prints and that each resource appears on exactly one detail page. For the comparison example, verify 13 resources, three changed findings, two scope differences and eight unchanged findings.
 
 ## Dependency review
 
@@ -47,7 +57,7 @@ Review Python dependencies locally with `python -m pip list --outdated`. The [De
 
 ## Versioning
 
-1. Set the package version in `src/logondigest/__init__.py` and update `CHANGELOG.md`. Replace the unreleased marker with the release date when preparing the tag. The schema follows its own version.
+1. Set the package version in `src/logondigest/__init__.py` and date the corresponding `CHANGELOG.md` entry. The audit format and the graph extension each have their own version.
 2. Regenerate the examples and review the HTML in both languages on narrow and wide screens. Confirm that only fictional data appears in the screenshots.
 3. Build the wheel and source archive. Install the wheel with pipx in a fresh directory, check `logondigest --version` and compare the demo files byte for byte with the examples.
 4. After review and merge, a maintainer can push a matching semantic version tag. For example, package version `0.2.0` maps to `v0.2.0`.

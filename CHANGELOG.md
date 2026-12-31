@@ -1,8 +1,19 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 · 2026-12-31
+
+### Offline reviews
+
+- Compare complete v2 audits with `logondigest compare`. Classify corrections to confirm, unavailable evidence, scope changes, new resources, changed findings and unchanged results.
+- Keep review decisions in separate tracking files. `logondigest track` updates an owner, status, justification or next review date without changing the audit. No finding is automatically resolved.
+- Keep a single HTML file through 10,000 rows. Larger reviews have a summary, local reason filters and private pages with up to 250 rows. Larger comparisons group detail pages by change.
+- Add a second fictional snapshot, a tracking example and an English comparison screenshot. Generate the pair with `demo --json` and `--after-json`.
 
 ### Security and compatibility
+
+- Require confirmed collection completion. Stop on interrupted, refused or ambiguous source responses. Display imported partial audits with an explicit warning and status 1. V1 reports retain unknown collection status.
+- Remove password, hash and token arguments and the external fallback requiring temporary credentials. Use masked prompts. API token input uses `--prompt-token`.
+- Requesting `--audit` alone now produces only the pseudonymous audit. Add `--out` explicitly if a separate graph is required. Protect the local identity key between reviews.
 
 - Remove unauthenticated network streaming and listening. Existing calls using the retired flags now fail argument parsing.
 - Require certificate verification and LDAPS. Reject plaintext HTTP, automatic redirects, directory referrals and transport downgrade. The old LDAPS flag is accepted for compatibility.
@@ -15,11 +26,13 @@
 
 - Correct the Windows inherited flag and distinguish propagation to children from inherited permissions.
 - Use three confidence levels and separate a verified absence from an unverified result. Record the reason when an ACL is skipped, unavailable or ambiguous.
-- Add an optional local `--audit` summary using numbered labels. The OpenGraph output omits raw ACL errors, attack labels and the old `writable_by` and `writable_sids` claims. `observed_allow_count` counts distinct principals only where an assessment is possible.
+- Add a dedicated [audit JSON schema](schema/audit.schema.json) and stable keyed resource IDs. The reader rejects incompatible scope and reason combinations, ambiguous labels, duplicate keys and duplicate IDs. Apply the same 16 MiB UTF-8 limit to compact audit exports and imports.
+- Count repeated object records once. Report disagreements as incomplete evidence. Show 1,999 of 2,000 as 99.95% and reserve 100% for full coverage.
+- Omit raw ACL errors, attack labels and old `writable_by` and `writable_sids` claims from OpenGraph. `observed_allow_count` counts distinct principals only where an assessment is possible.
 - Change the LogonPath schema to **v1.1.0**. Its five relationships describe evidence and no longer participate in automatic pathfinding. Review saved queries and previous extension installations before adoption. Existing stored data is not migrated automatically.
 
 ### Distribution and documentation
 
 - Add an offline report CLI with English and French HTML output, synthetic data and a screenshot of the BloodHound CE frontend using simulated API responses.
-- Show coverage for paths and directory objects separately. The English report includes an optional dark mode, filters for confidence and resource type, and expandable review steps. Both themes print all observations on a light background.
-- Add local pytest, Ruff, mypy and branch coverage checks, a Python dependency review template and a manual release checklist.
+- Show coverage for paths and directory objects separately. Single-file reports support dark mode, confidence and resource filters, expandable review steps and printing every observation on a light background.
+- Run `python tools/verify.py` to check linting, formatting, types, tests, coverage, builds and the wheel in a fresh environment. Include a dependency review template and a manual release checklist.

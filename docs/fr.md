@@ -12,12 +12,30 @@ Depuis le dépôt, avec Python 3.10 à 3.14 et pipx, lance les commandes suivant
 
 ```sh
 pipx install .
-logondigest demo --lang fr --html report-fr.html --json audit-demo.json
+logondigest demo --lang fr --html report-fr.html --json audit-demo.json --after-json audit-apres.json
 ```
 
 Dans `report-fr.html`, les compteurs des filtres suivent le type de ressource sélectionné. La couverture reste celle du rapport complet. Les filtres modifient uniquement l’affichage à l’écran. **L’impression inclut toutes les observations**, même celles que tu as masquées.
 
 Pour relire un rapport, utilise `logondigest report audit-demo.json --lang fr --html report-relecture.html`. Les noms des ressources importées restent ceux du JSON. Choisis un nouveau nom à chaque export. Les fichiers existants restent intacts.
+
+Au-delà de **10 000 observations**, le fichier HTML devient une synthèse. Choisis un motif pour consulter les pages de détail de 250 observations maximum. Garde le dossier `.pages` à côté du fichier, sans les renommer. L’impression se limite à la page ouverte.
+
+## Comparer deux audits
+
+```sh
+logondigest compare audit-demo.json audit-apres.json --lang fr \
+  --html comparison.html --save-tracking tracking.json
+logondigest track tracking.json --id 00000000000000000000000000000001 \
+  --owner "Équipe studio" --status in_review --justification "Vérifier les droits effectifs" \
+  --next-review 2027-01-15 --out tracking-revu.json
+logondigest compare audit-demo.json audit-apres.json --lang fr \
+  --tracking tracking-revu.json --html comparison-suivi.html
+```
+
+Dans le second audit, le dossier du studio n’a plus d’autorisation correspondante. La correction reste à confirmer. L’ACL du service d’impression est devenue illisible, sa vérification est impossible. L’équipe de rédaction a disparu, ce qui demande de vérifier le périmètre. Huit constats restent identiques. Une disparition ne clôture jamais le suivi.
+
+La comparaison exige deux audits v2 complets provenant du même espace d’identifiants. Le rapport reste lisible pour un audit v1, dont la complétude est inconnue. Un audit marqué partiel reste consultable avec un avertissement et un code de sortie 1. Consulte le [guide du suivi](comparison.md) pour les limites et la reprise des décisions.
 
 ## Comprendre les résultats
 
@@ -32,7 +50,8 @@ Dans la démo, 9 observations sur 12 sont évaluables. Les 3 autres restent dans
 ## Ce qui change avec la version 0.2.0
 
 - Le paquet pipx contient les commandes de rapport hors ligne. Les intégrations réseau restent dans le dépôt source.
-- L’option `--audit` du script source produit un JSON de synthèse avec des numéros locaux. Le graphe OpenGraph et les fichiers LDIF peuvent encore contenir des identifiants sensibles.
+- L’option `--audit` seule produit un JSON de synthèse avec des identifiants stables. La clé privée locale doit être conservée pour les audits suivants. Un graphe détaillé en parallèle demande `--out`. Les fichiers de suivi et les exports restent sensibles.
+- Les mots de passe et jetons passent par une saisie masquée. Les arguments d’authentification secrets et le fichier temporaire d’identifiants ont été supprimés.
 - Les certificats sont vérifiés. Une erreur LDAPS arrête l’opération sans repli vers LDAP non chiffré.
 - L’option `--no-acl` désactive les lectures SMB, y compris celles des stratégies de groupe. Elle laisse les opérations d’annuaire actives.
 - Une ingestion incomplète ou non confirmée renvoie un code d’échec. Le fichier local déjà créé reste disponible.
