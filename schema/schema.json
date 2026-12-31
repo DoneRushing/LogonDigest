@@ -1,24 +1,24 @@
 {
   "schema": {
     "name": "LogonPath",
-    "display_name": "LogonPath (logon-executed paths and AD object ACLs)",
-    "version": "v1.0.0",
+    "display_name": "LogonPath • Access review",
+    "version": "v1.1.0",
     "namespace": "LogonPath"
   },
   "node_kinds": [
     {
       "name": "LogonPath_Target",
-      "display_name": "Logon Path Target",
-      "description": "A file, share or directory executed or read at logon: logon script, home directory, roaming profile, RDS home or profile path.",
+      "display_name": "Logon reference",
+      "description": "A declared path. Its presence does not establish access, execution or policy application.",
       "is_display_kind": true,
       "icon": "folder-open",
-      "color": "#7b2d8b",
+      "color": "#24665e",
       "info": {
         "overview": {
           "title": "Overview",
           "position": 1,
           "markdown": {
-            "content": "Resolved from the **scriptPath**, **homeDirectory**, **profilePath**, **msTSHomeDirectory** or **msTSProfilePath** attribute of an AD object. When the target is reachable over SMB, the DACL is read and every principal holding a write-bearing ACE is linked here.\n\n`local_only` is set when the attribute holds a local path (`C:\\...`): no remote ACL exists, and no write edge is emitted for it."
+            "content": "**permission** describes matching allow entries in the ACL under review. A **potential** result means an entry was seen and its effect needs validation. **confirmed** with **absent** means no matching allow was found in the reviewed ACL. **indeterminate** with **unknown** means evidence was insufficient. See **reason** for the gap. The count covers distinct principals when available. It is omitted for unknown results. A path reference alone establishes neither execution nor effective access."
           }
         }
       }
@@ -27,70 +27,70 @@
   "relationship_kinds": [
     {
       "name": "LogonPath_UsedBy",
-      "description": "The target is executed or read by this object at logon.",
-      "is_traversable": true,
+      "description": "A declared path reference.",
+      "is_traversable": false,
       "info": {
-        "abuse": {
-          "title": "Abuse",
+        "overview": {
+          "title": "Evidence",
           "position": 1,
           "markdown": {
-            "content": "Whoever can write the target runs code as every object using it, at their next logon. A logon script used by a Domain Admin is a direct path to that account."
+            "content": "**Confirmed reference**. The reference was observed in configuration. This does not verify that a policy applies or that a user reads or executes a file."
           }
         }
       }
     },
     {
       "name": "LogonPath_Write",
-      "description": "Write-bearing ACE on the logon target (GenericAll, GenericWrite, WriteData, AppendData, WriteDAC, WriteOwner).",
-      "is_traversable": true,
+      "description": "An allow entry on a referenced path.",
+      "is_traversable": false,
       "info": {
-        "abuse": {
-          "title": "Abuse",
+        "overview": {
+          "title": "Evidence",
           "position": 1,
           "markdown": {
-            "content": "Replace or append to the file. The payload executes as each object linked by `LogonPath_UsedBy` the next time it logs on. No elevated right is needed beyond write on the file."
+            "content": "**Potential access**. Review the observed rights with the resource owner. Share permissions, group membership and restrictions may affect access. The entry does not prove execution."
           }
         }
       }
     },
     {
       "name": "LogonPath_WriteAttr",
-      "description": "Object-specific ACE granting write on a single AD attribute, resolved through the schema (servicePrincipalName, msDS-KeyCredentialLink, msDS-AllowedToActOnBehalfOfOtherIdentity, altSecurityIdentities, userAccountControl...).",
-      "is_traversable": true,
+      "description": "A scoped allow entry on an attribute.",
+      "is_traversable": false,
       "info": {
-        "abuse": {
-          "title": "Abuse",
+        "overview": {
+          "title": "Evidence",
           "position": 1,
           "markdown": {
-            "content": "The `attribute` property names the target attribute and `attack` maps the known abuse. Writing `servicePrincipalName` enables targeted kerberoasting; `msDS-KeyCredentialLink` enables shadow credentials; `msDS-AllowedToActOnBehalfOfOtherIdentity` enables RBCD; `altSecurityIdentities` enables ADCS ESC14."
+            "content": "**Potential access**. The named attribute identifies the scope of the observation. Confirm effective access and business need with the directory owner."
           }
         }
       }
     },
     {
       "name": "LogonPath_ExtendedRight",
-      "description": "Control-access ACE carrying a named extended right (User-Force-Change-Password, DS-Replication-Get-Changes...).",
-      "is_traversable": true,
+      "description": "A named extended right was observed.",
+      "is_traversable": false,
       "info": {
-        "abuse": {
-          "title": "Abuse",
+        "overview": {
+          "title": "Evidence",
           "position": 1,
           "markdown": {
-            "content": "The `right` property names the extended right granted on the target object."
+            "content": "**Potential access**. Check the intended delegation and applicable constraints with the directory owner."
           }
         }
       }
     },
     {
       "name": "LogonPath_WriteObject",
-      "description": "Generic write-bearing ACE on the object itself (GenericAll, GenericWrite, WriteDAC, WriteOwner, CreateChild...).",
-      "is_traversable": true,
+      "description": "An object permission requires review.",
+      "is_traversable": false,
       "info": {
-        "abuse": {
-          "title": "Abuse",
+        "overview": {
+          "title": "Evidence",
           "position": 1,
           "markdown": {
-            "content": "Emitted from object ACLs collected over LDAP, so controls missed by the native collector still appear on the graph."
+            "content": "**Potential access**. Compare the observed permission with the approved delegation. No change was attempted."
           }
         }
       }

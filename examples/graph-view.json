@@ -1,0 +1,187 @@
+{
+  "nodes": {
+    "1": {
+      "label": "Studio shared folder",
+      "kind": "LogonPath_Target",
+      "kinds": [
+        "LogonPath_Target"
+      ],
+      "objectId": "STUDIO-01",
+      "lastSeen": "2026-03-10T09:00:00.000Z",
+      "isTierZero": false,
+      "isOwnedObject": false,
+      "properties": {
+        "name": "Studio shared folder",
+        "objectid": "STUDIO-01"
+      }
+    },
+    "2": {
+      "label": "Studio profile",
+      "kind": "LogonPath_Target",
+      "kinds": [
+        "LogonPath_Target"
+      ],
+      "objectId": "STUDIO-02",
+      "lastSeen": "2026-03-10T09:00:00.000Z",
+      "isTierZero": false,
+      "isOwnedObject": false,
+      "properties": {
+        "name": "Studio profile",
+        "objectid": "STUDIO-02"
+      }
+    },
+    "3": {
+      "label": "MIA@STUDIO.EXAMPLE",
+      "kind": "User",
+      "kinds": [
+        "User"
+      ],
+      "objectId": "STUDIO-03",
+      "lastSeen": "2026-03-10T09:00:00.000Z",
+      "isTierZero": false,
+      "isOwnedObject": false,
+      "properties": {
+        "name": "MIA@STUDIO.EXAMPLE",
+        "objectid": "STUDIO-03"
+      }
+    },
+    "4": {
+      "label": "ALEX@STUDIO.EXAMPLE",
+      "kind": "User",
+      "kinds": [
+        "User"
+      ],
+      "objectId": "STUDIO-04",
+      "lastSeen": "2026-03-10T09:00:00.000Z",
+      "isTierZero": false,
+      "isOwnedObject": false,
+      "properties": {
+        "name": "ALEX@STUDIO.EXAMPLE",
+        "objectid": "STUDIO-04"
+      }
+    },
+    "5": {
+      "label": "JULES@STUDIO.EXAMPLE",
+      "kind": "User",
+      "kinds": [
+        "User"
+      ],
+      "objectId": "STUDIO-05",
+      "lastSeen": "2026-03-10T09:00:00.000Z",
+      "isTierZero": false,
+      "isOwnedObject": false,
+      "properties": {
+        "name": "JULES@STUDIO.EXAMPLE",
+        "objectid": "STUDIO-05"
+      }
+    },
+    "6": {
+      "label": "LOU@STUDIO.EXAMPLE",
+      "kind": "User",
+      "kinds": [
+        "User"
+      ],
+      "objectId": "STUDIO-06",
+      "lastSeen": "2026-03-10T09:00:00.000Z",
+      "isTierZero": false,
+      "isOwnedObject": false,
+      "properties": {
+        "name": "LOU@STUDIO.EXAMPLE",
+        "objectid": "STUDIO-06"
+      }
+    },
+    "7": {
+      "label": "SASHA@STUDIO.EXAMPLE",
+      "kind": "User",
+      "kinds": [
+        "User"
+      ],
+      "objectId": "STUDIO-07",
+      "lastSeen": "2026-03-10T09:00:00.000Z",
+      "isTierZero": false,
+      "isOwnedObject": false,
+      "properties": {
+        "name": "SASHA@STUDIO.EXAMPLE",
+        "objectid": "STUDIO-07"
+      }
+    }
+  },
+  "edges": [
+    {
+      "id": 1,
+      "source": "1",
+      "target": "3",
+      "label": "LogonPath_UsedBy",
+      "kind": "LogonPath_UsedBy",
+      "lastSeen": "2026-03-10T09:00:00.000Z",
+      "data": {
+        "confidence": "confirmed",
+        "evidence": "declared_reference"
+      }
+    },
+    {
+      "id": 2,
+      "source": "1",
+      "target": "4",
+      "label": "LogonPath_UsedBy",
+      "kind": "LogonPath_UsedBy",
+      "lastSeen": "2026-03-10T09:00:00.000Z",
+      "data": {
+        "confidence": "confirmed",
+        "evidence": "declared_reference"
+      }
+    },
+    {
+      "id": 3,
+      "source": "1",
+      "target": "5",
+      "label": "LogonPath_UsedBy",
+      "kind": "LogonPath_UsedBy",
+      "lastSeen": "2026-03-10T09:00:00.000Z",
+      "data": {
+        "confidence": "confirmed",
+        "evidence": "declared_reference"
+      }
+    },
+    {
+      "id": 4,
+      "source": "2",
+      "target": "5",
+      "label": "LogonPath_UsedBy",
+      "kind": "LogonPath_UsedBy",
+      "lastSeen": "2026-03-10T09:00:00.000Z",
+      "data": {
+        "confidence": "confirmed",
+        "evidence": "declared_reference"
+      }
+    },
+    {
+      "id": 5,
+      "source": "2",
+      "target": "6",
+      "label": "LogonPath_UsedBy",
+      "kind": "LogonPath_UsedBy",
+      "lastSeen": "2026-03-10T09:00:00.000Z",
+      "data": {
+        "confidence": "confirmed",
+        "evidence": "declared_reference"
+      }
+    },
+    {
+      "id": 6,
+      "source": "2",
+      "target": "7",
+      "label": "LogonPath_UsedBy",
+      "kind": "LogonPath_UsedBy",
+      "lastSeen": "2026-03-10T09:00:00.000Z",
+      "data": {
+        "confidence": "confirmed",
+        "evidence": "declared_reference"
+      }
+    }
+  ],
+  "node_keys": [
+    "name",
+    "objectid"
+  ]
+}
