@@ -98,9 +98,11 @@ def test_same_utf8_budget_applies_in_both_directions(tmp_path, monkeypatch):
 
 
 def test_only_exact_completion_can_round_to_full_coverage():
-    assert Counts(1999, 0, 1).coverage == "<100%"
+    assert Counts(1999, 0, 1).coverage == "99.95%"
+    assert Counts(99_999, 0, 1).coverage == ">99.99%"
     assert Counts(0, 2000, 0).coverage == "100.0%"
-    assert Counts(1, 0, 9999).coverage == "<0.1%"
+    assert Counts(1, 0, 9999).coverage == "0.01%"
+    assert Counts(1, 0, 99_999).coverage == "<0.01%"
     assert Counts(0, 0, 1).coverage == "0.0%"
     assert "Legacy audit" in render(Report(()))
     assert "Incomplete collection" in render(replace(demo(), collection=Collection.PARTIAL))
@@ -117,3 +119,32 @@ def test_100k_export_roundtrip(tmp_path):
     file.write_bytes(encode_report(report).encode())
     assert file.stat().st_size <= validation.MAX_BYTES
     assert load_report(file) == report
+
+
+def test_near_complete_percentage_in_terminal_and_both_languages(tmp_path, capsys):
+    from logondigest.cli import main
+
+    rows = tuple(
+        Observation(
+            f"Row {i}", Subject.OBJECT, Reason.NO_MATCH if i else Reason.MISSING, f"{i:032x}"
+        )
+        for i in range(2000)
+    )
+    report = replace(demo(), items=rows)
+    path = tmp_path / "audit.json"
+    path.write_text(encode_report(report))
+    assert main(["report", str(path)]) == 0
+    assert "1999/2000 (99.95%)" in capsys.readouterr().out
+    for lang, percentage in (("en", "99.95%"), ("fr", "99,95 %")):
+        html = render(report, lang)
+        assert f"<strong>{percentage}</strong>" in html and "1999/2000" in html
+        assert "<strong>100" not in html
+
+
+def test_legacy_warning_and_distinct_resource_limit(tmp_path, capsys):
+    from logondigest.cli import main
+
+    path = tmp_path / "old.json"
+    path.write_text(encode_report(Report(())))
+    assert main(["report", str(path)]) == 0
+    assert "Distinct resource count unknown" in capsys.readouterr().out

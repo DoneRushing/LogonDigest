@@ -218,3 +218,67 @@ def test_key_is_persistent_and_private(tmp_path):
         link.symlink_to(path)
         with patch.object(identity, "identity_path", return_value=link), pytest.raises(AuditError):
             identity.load_identity_key()
+
+
+def test_an_intermediate_error_is_not_hidden_by_a_final_success():
+    conn = Mock()
+
+    def pages():
+        conn.result = {"result": 4}
+        yield {"type": "searchResEntry"}
+        conn.result = {"result": 0}
+        yield {"type": "searchResEntry"}
+
+    conn.extend.standard.paged_search.return_value = pages()
+    with pytest.raises(AuditError, match="Incomplete"):
+        list(legacy.paged(conn, "test", "test", []))
+
+
+@pytest.mark.parametrize(
+    "controls",
+    [
+        None,
+        {"1.2.840.113556.1.4.319": None},
+        {"1.2.840.113556.1.4.319": {"value": {}}},
+        {"1.2.840.113556.1.4.319": {"value": {"cookie": b"next"}}},
+    ],
+)
+def test_unfinished_continuation_is_not_a_complete_export(controls):
+    conn = Mock(result={"result": 0, "controls": controls})
+    conn.extend.standard.paged_search.return_value = []
+    with pytest.raises(AuditError, match="Incomplete"):
+        list(legacy.paged(conn, "test", "test", []))
+
+
+def test_two_completed_pages_with_final_empty_cookie():
+    conn = Mock()
+
+    def pages():
+        for cookie in (b"next", b""):
+            conn.result = {
+                "result": 0,
+                "controls": {"1.2.840.113556.1.4.319": {"value": {"cookie": cookie}}},
+            }
+            yield {"type": "searchResEntry"}
+
+    conn.extend.standard.paged_search.return_value = pages()
+    assert len(list(legacy.paged(conn, "test", "test", []))) == 2
+
+
+def test_second_source_failure_prevents_all_requested_exports(tmp_path):
+    audit = tmp_path / "audit.json"
+    args = source_args(audit)
+    args[args.index("directory.invalid")] = "first.invalid,second.invalid"
+    graph_path = tmp_path / "graph.json"
+    ldif = tmp_path / "objects.ldif"
+    args.extend(["--out", str(graph_path), "--ldif", str(ldif)])
+    with (
+        patch.object(
+            cli, "_collect_target", side_effect=[{}, AuditError("Incomplete source.")]
+        ) as read,
+        patch.object(cli, "build_payload") as serialize,
+    ):
+        assert cli.main(args) == 1
+    assert read.call_count == 2
+    serialize.assert_not_called()
+    assert not any(file.exists() for file in (audit, graph_path, ldif))

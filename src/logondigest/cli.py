@@ -138,6 +138,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     if report.collection is not Collection.COMPLETE:
         print(f"Collection: {report.collection.value}. Coverage applies to supplied rows only.")
+        if report.collection is Collection.UNKNOWN:
+            print("Distinct resource count unknown for legacy audits.")
     if report.duplicates:
         print(f"Excluded duplicate object records: {report.duplicates}")
     print(f"Coverage {counts.assessed}/{counts.total} ({counts.coverage})")

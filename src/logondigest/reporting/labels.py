@@ -12,8 +12,8 @@ MESSAGES = {
         "Une entrée d’ACL décrit un droit déclaré. L’accès effectif reste à vérifier.",
     ),
     "unknown": (
-        "Legacy audit. Collection completeness is unknown. Coverage applies only to supplied rows.",
-        "Ancien audit. Complétude inconnue. La couverture porte uniquement sur les lignes reçues.",
+        "Legacy audit. Completeness and the number of distinct resources are unknown. Coverage applies only to supplied rows.",
+        "Ancien audit. Complétude et nombre de ressources distinctes inconnus. La couverture porte uniquement sur les lignes reçues.",
     ),
     "partial": (
         "Incomplete collection. Coverage applies only to received observations.",

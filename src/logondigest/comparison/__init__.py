@@ -23,11 +23,14 @@ class Counts:
     def coverage(self) -> str:
         if not self.total:
             return "N/A"
-        rounded = f"{self.assessed / self.total:.1%}"
+        fraction = self.assessed / self.total
+        rounded = f"{fraction:.1%}"
         if self.indeterminate and rounded == "100.0%":
-            return "<100%"
+            detailed = f"{fraction:.2%}"
+            return detailed if detailed != "100.00%" else ">99.99%"
         if self.assessed and rounded == "0.0%":
-            return "<0.1%"
+            detailed = f"{fraction:.2%}"
+            return detailed if detailed != "0.00%" else "<0.01%"
         return rounded
 
 

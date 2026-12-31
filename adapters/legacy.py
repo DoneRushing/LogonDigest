@@ -169,6 +169,26 @@ def discover_contexts(conn):
     return base, cfg, dn_to_domain(root or base)
 
 
+def _check_response(result, *, final=False):
+    if (
+        not isinstance(result, dict)
+        or type(result.get("result")) is not int
+        or result["result"] != 0
+        or result.get("referrals")
+    ):
+        raise AuditError("Incomplete directory response. No audit was exported.")
+    if final:
+        # A nonempty continuation cookie means that a page is still outstanding.
+        controls = result.get("controls", {})
+        if not isinstance(controls, dict):
+            raise AuditError("Incomplete paging controls. No audit was exported.")
+        if "1.2.840.113556.1.4.319" in controls:
+            page = controls["1.2.840.113556.1.4.319"]
+            values = page.get("value") if isinstance(page, dict) else None
+            if not isinstance(values, dict) or values.get("cookie") not in (b"", ""):
+                raise AuditError("Incomplete last page. No audit was exported.")
+
+
 def paged(conn, base, flt, attrs):
     from ldap3 import SUBTREE
 
@@ -183,17 +203,11 @@ def paged(conn, base, flt, attrs):
     # The iterator may return rows before an error, or no rows on a refused read.
     # Do not let either case reach serialization as a successful collection.
     for row in pages:
+        _check_response(conn.result)
         if not isinstance(row, dict) or row.get("type") != "searchResEntry":
             raise AuditError("Incomplete directory response. No audit was exported.")
         yield row
-    result = conn.result
-    if (
-        not isinstance(result, dict)
-        or type(result.get("result")) is not int
-        or result["result"] != 0
-        or result.get("referrals")
-    ):
-        raise AuditError("Incomplete directory response. No audit was exported.")
+    _check_response(conn.result, final=True)
 
 
 def schema_base(cfg_nc):
