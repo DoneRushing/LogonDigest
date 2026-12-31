@@ -4,9 +4,9 @@
 [![Python coverage target 100%](https://img.shields.io/badge/Python_coverage_target-100%25-197555)](docs/development.md#verification)
 [![MIT license](https://img.shields.io/badge/license-MIT-334956)](LICENSE)
 
-Review Active Directory permissions and sign-in paths in offline HTML reports. Compare audits, track decisions and see which findings need verification.
+LogonDigest reads Active Directory object ACLs and path attributes over LDAPS. It uses SMB to check permissions on **logon scripts, home directories, profile folders and Group Policy startup scripts**. Compare JSON audits and track changes in offline HTML reports.
 
-[HTML demo](examples/review.html) · [Quick start](#try-it-with-fictional-data) · [Compare audits](#compare-audits) · [Large reports](#large-reports) · [Limitations](docs/evidence.md) · [Releases](https://github.com/DoneRushing/LogonDigest/releases) · [French guide](docs/fr.md)
+[HTML demo](examples/review.html) · [Data sources](#data-sources) · [Quick start](#try-it-with-fictional-data) · [Compare audits](#compare-audits) · [Large reports](#large-reports) · [Limitations](docs/evidence.md) · [Releases](https://github.com/DoneRushing/LogonDigest/releases) · [French guide](docs/fr.md)
 
 > **For education and authorized assessments only.** Read the [usage and liability notice](#intended-use-and-responsibility).
 
@@ -22,6 +22,21 @@ In this fictional review, **Studio operations** closed a finding on **Studio sha
 [Full size](docs/assets/revalidation-dark.png) · [Light view](docs/assets/revalidation.png) · [Mobile view](docs/assets/revalidation-mobile.png) · [Reproduce this example](docs/comparison.md#when-a-permission-returns)
 
 To try it offline, open the [follow-up report](examples/review.html) on GitHub, choose **Download raw file** and open the saved file in your browser. Select **Needs review** and **Overdue**, then expand **Studio shared folder**.
+
+## Data sources
+
+The collector in the source checkout reads configured paths and access control lists (ACLs). These records alone cannot establish who signed in, whether a script ran or who has effective access.
+
+| Source | What the collector reads |
+| --- | --- |
+| Active Directory over LDAPS | Account names, distinguished names, security identifiers and security descriptors for users, groups and computers |
+| AD path attributes | Logon scripts (`scriptPath`), home directories (`homeDirectory`), profiles (`profilePath`) and Remote Desktop Services paths (`msTSHomeDirectory`, `msTSProfilePath`) |
+| Group Policy over SMB | User logon and computer startup script references in `scripts.ini` and `psscripts.ini` |
+| Files and folders over SMB | Write-related ACL entries on the referenced network files and directories |
+
+With `--audit`, the collector writes a [pseudonymous JSON audit](docs/evidence.md#local-input-format). Each observation has a stable `id`, a pseudonymous `label`, a `scope` (`path` or `object`) and a `reason` such as `allow_observed` or `unreadable`. The audit omits account names, full paths and raw ACLs. The detailed BloodHound graph is a [separate export](SECURITY.md#handling-data).
+
+The **offline CLI** installed with pipx reads [one audit JSON file](examples/audit.json) for `report` or [two complete v2 audits](docs/comparison.md#read-the-scope-first) from the same identity space for `compare`. An optional [tracking file](examples/tracking.json) supplies owners, decisions, justifications and review dates.
 
 ## Try it with fictional data
 

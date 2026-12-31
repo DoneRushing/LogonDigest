@@ -2,7 +2,9 @@
 
 [Accueil](../README.md) · [Exemple JSON](../examples/audit.json) · [Limites](evidence.md) · [Sécurité](../SECURITY.md)
 
-LogonDigest aide à vérifier les permissions déclarées sur des objets Active Directory et des chemins référencés à l’ouverture de session. Le rapport distingue ce que l’ACL permet d’observer et ce qui demande une vérification complémentaire.
+Le collecteur de LogonDigest lit via LDAPS les listes de contrôle d’accès (ACL) des objets Active Directory et les chemins configurés. Il utilise SMB pour vérifier les permissions sur les scripts d’ouverture de session, les répertoires personnels, les dossiers de profil et les scripts de démarrage définis par stratégie de groupe.
+
+La commande `report` lit un [audit JSON LogonDigest](../examples/audit.json). La commande `compare` en lit deux pour comparer les constats hors ligne. Les [données sources](../README.md#data-sources) décrivent la configuration et les permissions observées. Elles ne permettent pas de savoir qui s’est connecté ni si un script a été exécuté.
 
 ## Essayer la démo
 
