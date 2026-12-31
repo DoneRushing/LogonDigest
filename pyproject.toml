@@ -69,7 +69,7 @@ select = ["E4", "E7", "E9", "F", "I", "UP", "B", "SIM"]
 [tool.mypy]
 python_version = "3.10"
 mypy_path = "src"
-files = ["src/logondigest", "adapters"]
+files = ["src/logondigest", "adapters", "tools"]
 check_untyped_defs = true
 warn_unused_configs = true
 warn_redundant_casts = true
