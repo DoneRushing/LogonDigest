@@ -9,6 +9,7 @@ EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 
 def test_html_is_reproducible():
     assert (EXAMPLES / "report.html").read_text(encoding="utf-8") == render(demo())
+    assert (EXAMPLES / "report-fr.html").read_text(encoding="utf-8") == render(demo("fr"), "fr")
 
 
 def test_ui_fixture_is_consistent():

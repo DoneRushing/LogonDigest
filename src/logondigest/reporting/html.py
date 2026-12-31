@@ -4,26 +4,91 @@ from html import escape
 from importlib.resources import files
 
 from .. import __version__
-from ..comparison import summarize
+from ..comparison import Counts, summarize
 from ..models import Confidence, Observation, Report, Subject
 from .labels import GUIDANCE, MESSAGES
 
+# Keep the three verdicts in the same order in the filters and reading guide.
+_LEVELS = (Confidence.POTENTIAL, Confidence.INDETERMINATE, Confidence.CONFIRMED)
+_SEGMENT_LIMIT = 24
 
-def _row(item: Observation, number: int, locale: int) -> str:
+
+def _icon(name: str) -> str:
+    return f'<svg class="icon {name}-icon" aria-hidden="true"><use href="#icon-{name}"/></svg>'
+
+
+def _row(item: Observation, number: int, locale: int, *, expanded: bool) -> str:
     evidence, action = GUIDANCE[item.reason][locale]
     confidence = item.confidence.value
     scope = item.scope.value
-    return f"""<details class="{confidence}">
+    return f"""<details class="{confidence} {scope}"{" open" if expanded else ""}>
     <summary class="grid">
       <span class="index">{number:02d}</span>
-      <strong>{escape(item.label)}</strong>
-      <span class="scope">{MESSAGES[scope][locale]}</span>
+      <strong dir="auto">{escape(item.label)}</strong>
+      <span class="scope">{_icon(scope)}{MESSAGES[scope][locale]}</span>
       <span class="finding">{evidence}</span>
-      <span class="status">{MESSAGES[confidence][locale]}</span>
-      <span class="arrow" aria-hidden="true"></span>
+      <span class="status">{_icon(confidence)}{MESSAGES[confidence][locale]}</span>
+      {_icon("chevron")}
     </summary>
-    <div class="action"><b>{MESSAGES["next"][locale]}</b> {action}</div>
-    </details>"""
+    <div class="action">{_icon("return")}<b>{MESSAGES["next"][locale]}</b> {action}</div>
+  </details>"""
+
+
+def _measure(label: str, counts: Counts, unavailable: str) -> str:
+    # Exact segments avoid subpixel rounding. Bound the markup on large audits.
+    if counts.total <= _SEGMENT_LIMIT:
+        bar = "<span></span>" * counts.assessed + '<span class="gap"></span>' * counts.indeterminate
+    else:
+        bar = f'<span style="flex:{counts.assessed}"></span>'
+        bar += f'<span class="gap" style="flex:{counts.indeterminate}"></span>'
+    ratio = f"{counts.assessed}/{counts.total}" if counts.total else unavailable
+    return f"""<div class="measure">
+    <span>{label}</span>
+    <span class="bar" aria-hidden="true">{bar}</span>
+    <span class="ratio">{ratio}</span>
+  </div>"""
+
+
+def _meter(counts: Counts, coverage: str, assessed: str) -> str:
+    # Each divider corresponds to one observation, including inconclusive checks.
+    progress = 100 * counts.assessed / counts.total if counts.total else 0
+    ticks = ""
+    if 1 < counts.total <= _SEGMENT_LIMIT:
+        ticks = "".join(
+            f'<path d="M60 2v14" transform="rotate({360 * i / counts.total:.4f} 60 60)"/>'
+            for i in range(counts.total)
+        )
+    ratio = f"{counts.assessed}/{counts.total} {assessed}" if counts.total else ""
+    return f"""<div class="meter">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <circle cx="60" cy="60" r="52"/>
+      <circle cx="60" cy="60" r="52" pathLength="100"
+        stroke-dasharray="{progress:.6f} 100" transform="rotate(-90 60 60)"/>
+      {ticks}
+    </svg>
+    <strong>{coverage}</strong><span>{ratio}</span>
+  </div>"""
+
+
+def _filters(totals: dict[str, Counts], text: dict[str, str]) -> tuple[str, str]:
+    # Inputs precede both columns so plain CSS can filter rows even without :has().
+    inputs, tabs = [], []
+    for key in ("all", *(level.value for level in _LEVELS)):
+        field = "total" if key == "all" else key
+        values = {scope: getattr(counts, field) for scope, counts in totals.items()}
+        empty = " ".join(f"no-{scope}" for scope, count in values.items() if not count)
+        numbers = "".join(
+            f'<span class="count {scope}">{count}</span>' for scope, count in values.items()
+        )
+        checked = " checked" if key == "all" else ""
+        inputs.append(
+            f'<input type="radio" name="filter" id="{key}" class="{empty}"'
+            f' aria-controls="results"{checked}>'
+        )
+        tabs.append(
+            f'<label for="{key}" class="tab {key}">{_icon(key)}{text[key]} {numbers}</label>'
+        )
+    return "".join(inputs), "".join(tabs)
 
 
 def render(report: Report, lang: str = "en") -> str:
@@ -32,38 +97,25 @@ def render(report: Report, lang: str = "en") -> str:
     assets = files("logondigest.reporting")
     style = assets.joinpath("report.css").read_text(encoding="utf-8")
     mark = assets.joinpath("logo.svg").read_text(encoding="utf-8")
+    icons = assets.joinpath("icons.svg").read_text(encoding="utf-8")
     counts = summarize(report)
-    categories = {
-        Confidence.CONFIRMED.value: counts.confirmed,
-        Confidence.POTENTIAL.value: counts.potential,
-        Confidence.INDETERMINATE.value: counts.indeterminate,
-    }
-    stats = "".join(
-        f'<div class="stat {name}"><span class="category">{text[name]}</span>'
-        f"<strong>{count}</strong><span>{text[name + '_note']}</span></div>"
-        for name, count in categories.items()
+    subtotals = {scope.value: summarize(report, scope) for scope in Subject}
+    measures = "".join(
+        _measure(text[key + "s"], value, text["unavailable"]) for key, value in subtotals.items()
     )
-    filters = "".join(
-        f'<input type="radio" name="filter" id="{key}"'
-        + (" checked" if key == "all" else "")
-        + f'><label for="{key}">{text[key]} <span>{count}</span></label>'
-        for key, count in {"all": counts.total, **categories}.items()
+    inputs, filters = _filters({"both": counts, **subtotals}, text)
+    rows = "".join(
+        _row(item, i, locale, expanded=report.synthetic and i == 1)
+        for i, item in enumerate(report.items, 1)
     )
-    rows = "".join(_row(item, i, locale) for i, item in enumerate(report.items, 1))
-    scope_totals = ""
-    for scope in Subject:
-        subtotal = summarize(report, scope)
-        scope_totals += (
-            f"<span>{text[scope.value + 's']} <b>{subtotal.assessed}/{subtotal.total}</b></span>"
-        )
-    coverage = counts.coverage
+    guide = "".join(
+        f'<div class="{level.value}"><dt class="status">{_icon(level.value)}{text[level.value]}</dt>'
+        f"<dd>{text[level.value + '_note']}</dd></div>"
+        for level in _LEVELS
+    )
+    coverage = counts.coverage if counts.total else text["unavailable"]
     if lang == "fr":
-        coverage = coverage.replace(".", ",").replace("%", " %").replace("N/A", "N/D")
-    bar = (
-        f'<progress value="{counts.assessed}" max="{counts.total}"></progress>'
-        if counts.total
-        else ""
-    )
+        coverage = coverage.replace(".", ",").replace("%", " %")
     return f"""<!doctype html>
 <html lang="{lang}">
 <head>
@@ -74,37 +126,64 @@ def render(report: Report, lang: str = "en") -> str:
 <style>{style}</style>
 </head>
 <body>
-<header><div class="wrap line">
-  <div class="brand">{mark}LogonDigest</div>
-  <div class="stamp">{text["demo" if report.synthetic else "local"]}</div>
-</div></header>
-<main class="wrap">
-  <div class="intro"><span class="eyebrow">{text["scope"]}</span>
-    <h1>{text["title"]}</h1>
-    <p>{text["note"]}</p>
-  </div>
-  <section class="summary" aria-label="{text["coverage"]}">
-    <div class="coverage"><span class="category">{text["coverage"]}</span>
-      <div class="rate">{coverage}<small>{counts.assessed}/{counts.total}</small></div>
-      <div aria-hidden="true">{bar}</div>
-      <div class="scope-totals">{scope_totals}</div>
-    </div>{stats}
-  </section>
-  <section class="review">
-    <h2>{text["items"]}</h2>
-    <fieldset><legend>{text["filter"]}</legend>
-      {filters}
-      <div class="table">
+<main id="top">
+{icons}
+<input type="checkbox" role="switch" id="dark" aria-label="{text["theme"]}" aria-controls="report">
+<div class="report" id="report">
+  <header>
+    <div class="brand">{mark}LogonDigest</div>
+    <div class="toolbar">
+      <span class="directory">{_icon("directory")}Active Directory</span>
+      <span class="source">{text["demo" if report.synthetic else "local"]}</span>
+      <a href="#guide">{_icon("guide")}<span>{text["guide"]}</span></a>
+      <label class="theme" for="dark" title="{text["theme"]}">{_icon("moon")}{_icon("sun")}</label>
+    </div>
+  </header>
+  <div class="layout">
+    {inputs}
+    <aside aria-label="{text["filter"]}">
+      <div class="rail">
+        <div class="filters"><h2>{text["items"]}</h2>{filters}</div>
+        <section class="coverage">
+          <h2>{text["coverage"]}</h2>
+          {_meter(counts, coverage, text["assessed"])}
+          {measures}
+        </section>
+        <div class="version">LogonDigest <span>v{__version__}</span></div>
+      </div>
+    </aside>
+    <article>
+      <div class="intro">
+        <div>
+          <h1>{text["title"]}</h1>
+          <p>{text["note"]}</p>
+        </div>
+        <label class="type-filter">
+          {_icon("filter")}
+          <select aria-label="{text["scope"]}" aria-controls="results">
+            <option value="both">{text["both"]}</option>
+            <option value="path">{text["paths"]}</option>
+            <option value="object">{text["objects"]}</option>
+          </select>
+          {_icon("chevron")}
+        </label>
+      </div>
+      <section id="results" class="ledger" aria-label="{text["items"]}" style="--digits:{len(str(counts.total))}">
         <div class="grid columns" aria-hidden="true">
           <span>#</span><span>{text["subject"]}</span><span>{text["type"]}</span>
           <span>{text["finding"]}</span><span>{text["confidence"]}</span>
         </div>
         {rows}
-        <p class="empty">{text["empty"]}</p>
-      </div>
-    </fieldset>
-  </section>
+        <p class="empty" role="status">{text["empty" if counts.total else "no_data"]}</p>
+      </section>
+      <footer id="guide">
+        <div class="guide-head"><h2>{text["guide"]}</h2><a href="#top">{text["back"]}{_icon("up")}</a></div>
+        <dl>{guide}</dl>
+        <p>{text["coverage_note"]}</p>
+      </footer>
+    </article>
+  </div>
+</div>
 </main>
-<footer class="wrap line"><span>LogonDigest · v{__version__}</span><span>{text["footer"]}</span></footer>
 </body></html>
 """

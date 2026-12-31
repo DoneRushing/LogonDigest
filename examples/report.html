@@ -7,295 +7,624 @@
 <title>LogonDigest · Access review</title>
 <style>* {box-sizing:border-box}
 :root {
-  --ink:#142e2b; --muted:#516864; --rule:#d8e2de; --mint:#81edba;
-  background:#f4f7f5; color:var(--ink);
-  font:15px/1.5 "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font:100%/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
   font-variant-numeric:tabular-nums;
+  --mono:ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --side:16.5rem;
+  --top:4.25rem;
+  --pad:clamp(1.75rem,3.3vw,3.75rem);
+  --nav:#14202d;
+  --nav-line:#303d4b;
+  --nav-text:#dbe3eb;
+  --nav-muted:#a5b4c6;
+  --mint:#68e0bc;
 }
-body {margin:0}
-.wrap {width:min(1120px,92%); margin:auto}
-.line,.brand,.scope-totals,.category,.stamp,.status {display:flex; align-items:center}
-.line,.scope-totals {justify-content:space-between}
-header {border-bottom:1px solid var(--rule); background:#fff}
-header .line {min-height:74px}
-.brand {font-size:21px; font-weight:700; letter-spacing:-.9px; gap:10px}
-.brand svg {width:39px; height:39px}
-.stamp,.eyebrow,.columns,.index,footer {font:12px/1.5 ui-monospace,"Liberation Mono",monospace}
-.stamp,.eyebrow,.columns {text-transform:uppercase; letter-spacing:1.15px}
-.stamp {background:#f1f5f2; padding:6px 12px; border-radius:20px; font-weight:bold; font-size:11px}
-.stamp:before,.status:before,.stat .category:before {
-  content:""; display:inline-block; width:8px; height:8px; flex:none;
-  background:var(--accent,#19765d); border-radius:50%; margin-right:8px;
+body,h1,h2,p,dl,dd {margin:0}
+.symbols,input {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0}
+.icon {width:1.22em; height:1.22em; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round; fill:none; flex:none}
+.report {
+  --bg:#f6f8fb;
+  --paper:#fff;
+  --ink:#172432;
+  --body:#35445a;
+  --muted:#5e6d80;
+  --line:#dfe5ec;
+  --rule:#e7ebf0;
+  --head:#f9fafc;
+  --hover:#f4f7fa;
+  --wash:#f0f8f6;
+  --accent:#08765e;
+  --focus:#296dd7;
+  --amber:#a5550d;
+  --neutral:#5a6780;
+  --folder:#3972bb;
+  --cube:#7561b2;
+  color:var(--ink);
+  background:var(--bg);
+  min-height:100vh;
 }
-.intro {padding:40px 0 29px}
-.eyebrow {color:#217254; font-weight:bold; font-size:12px}
-h1,h2,p {margin:0}
-h1 {font-size:clamp(34px,4vw,48px); letter-spacing:-2px; line-height:1.1; margin:9px 0 11px}
-p,footer,.index,.scope,.columns,.stat>span:last-child {color:var(--muted)}
-.summary,.table {background:white; border:1px solid var(--rule); border-radius:16px; overflow:hidden}
-.summary {display:grid; grid-template-columns:1.35fr 1.15fr 1fr 1fr}
-.coverage {background:#133b38; color:white; padding:25px 28px}
-.category {font-size:16px; font-weight:600; letter-spacing:-.25px}
-.rate,.stat strong {display:block; font-size:44px; font-weight:600; letter-spacing:-1.6px; line-height:1.1}
-.rate {display:flex; align-items:baseline; gap:13px; flex-wrap:wrap; margin-top:7px; color:var(--mint)}
-.rate small {font-size:14px; letter-spacing:0; color:white; font-weight:500}
-progress {height:6px; background:#43625b; width:100%; vertical-align:middle; border-radius:4px; border:0; overflow:hidden; appearance:none}
-progress::-webkit-progress-bar {background:#43625b}
-progress::-webkit-progress-value {background:var(--mint)}
-progress::-moz-progress-bar {background:var(--mint)}
-.scope-totals {margin-top:8px; font-size:13px; color:#d5e6e1; gap:12px; flex-wrap:wrap}
-.scope-totals b {color:white}
-.confirmed {--accent:#18805b; --text:#125d42; --light:#e2f5ea}
-.potential {--accent:#cf790d; --text:#864707; --light:#fff1d8}
-.indeterminate {--accent:#657386; --text:#47546a; --light:#edf0f5}
-.stat {margin:26px 0; padding:0 12px 0 27px; display:flex; flex-direction:column; justify-content:flex-start}
-.stat+.stat {border-left:1px solid var(--rule)}
-.stat strong {margin:10px 0 15px; color:var(--text)}
-.stat>span:last-child {font-size:14px}
-.review {position:relative; margin:42px 0 30px}
-h2 {font-size:25px; letter-spacing:-.8px; line-height:38px}
-fieldset {margin:0; padding:0; border:0; text-align:right; min-width:0}
-legend,input {position:absolute; left:0; margin:0; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
-label {
-  display:inline-flex; align-items:center; gap:7px; cursor:pointer; padding:7px 13px;
-  border-radius:22px; color:#405855; font-weight:600; font-size:14px; margin:2px;
+a,.tab,.theme,.type-filter,select,summary {cursor:pointer}
+a {color:var(--body); text-decoration:none; font-size:.845rem; font-weight:550; gap:.5rem}
+a:hover {color:var(--accent); text-decoration:underline; text-underline-offset:.25rem}
+a,.brand,.toolbar,.directory,.theme,.scope,.status,.intro,.guide-head,.tab,.version {display:flex; align-items:center}
+:is(a,select,summary):focus-visible,#dark:focus-visible~.report .theme {outline:3px solid var(--focus); outline-offset:3px}
+summary:focus-visible {outline-offset:-3px}
+h1 {font-size:clamp(1.875rem,2.4vw,2.375rem); line-height:1.15; font-weight:680; letter-spacing:-.043em}
+h2 {font-size:1.12rem; font-weight:650; letter-spacing:-.025em}
+
+/* The report header and the filter rail share a baseline. */
+header,.layout {display:grid; grid-template-columns:var(--side) minmax(0,1fr)}
+header {min-height:var(--top)}
+.brand {background:var(--nav); color:white; padding:0 1.625rem; gap:.68rem; font-size:1.25rem; font-weight:680; letter-spacing:-.045em; border-bottom:1px solid var(--nav-line)}
+.brand svg {width:2.1rem; height:2.1rem}
+.brand rect {fill:#18483f; stroke:#397769; stroke-width:1.5px}
+.toolbar {border-bottom:1px solid var(--line); background:var(--paper); padding:0 var(--pad); font-size:.855rem; font-weight:500; color:var(--muted)}
+.directory {color:var(--body); gap:.55rem}
+.directory .icon {width:1.125rem; height:1.125rem; color:var(--muted)}
+.directory::after {content:""; height:.95rem; border-inline-start:1px solid var(--line); margin:0 1rem 0 .45rem; transform:rotate(22deg)}
+.toolbar a {margin-left:auto}
+.theme {justify-content:center; width:2.25rem; height:2.25rem; border-radius:.4rem; margin-left:1.2rem; color:var(--body); border:1px solid var(--line)}
+.theme .icon {width:1.1rem; height:1.1rem}
+.theme:hover {background:var(--hover)}
+.theme .sun-icon {display:none}
+
+/* Filtering changes the displayed counts, never the coverage denominator. */
+.layout {min-height:calc(100vh - var(--top))}
+aside {background:var(--nav); color:var(--nav-text)}
+.rail {display:flex; flex-direction:column; padding:2rem 1.125rem 1.125rem; min-height:calc(100vh - var(--top))}
+@media screen and (min-height:44rem) and (min-width:64.01rem) {
+  .rail {position:sticky; top:0}
 }
-label span {font-weight:400; font-size:13px}
-label:hover {background:#e5eee9}
-input:checked+label {background:var(--ink); color:#fff}
-input:focus-visible+label,summary:focus-visible {outline:3px solid #16805a; outline-offset:2px}
-.table {text-align:left; margin-top:17px}
-.grid {display:grid; grid-template-columns:36px minmax(0,1.3fr) .55fr 1.4fr .85fr 14px; gap:14px; padding:15px 24px; align-items:center}
-.columns {font-size:11px; font-weight:700; padding-block:14px; background:#edf2ef}
-details {border-top:1px solid #e6ece9; break-inside:avoid}
-summary {cursor:pointer; list-style:none; font-size:14px}
-summary strong,.finding {overflow-wrap:anywhere}
+.rail h2 {color:var(--nav-muted); font-weight:600; font-size:.705rem; line-height:1.4; letter-spacing:.11em; text-transform:uppercase}
+.filters h2 {margin:0 .7rem .85rem}
+.tab {border-radius:.45rem; padding:.75rem; margin-top:.28rem; gap:.775rem; font-size:.89rem; line-height:1.4; font-weight:500; overflow-wrap:anywhere}
+.tab .icon {width:1.12rem; height:1.12rem}
+.tab .potential-icon {color:#f9b971}
+.tab .confirmed-icon {color:var(--mint)}
+.tab .indeterminate-icon {color:#bdc9dd}
+.tab:hover {background:#202f3f}
+.tab .count {margin-left:auto; font:normal .825rem/1.3 var(--mono); color:var(--nav-muted)}
+.tab .count:not(.both),.type-filter,.empty {display:none}
+#all:checked~aside .all,
+#potential:checked~aside .potential,
+#indeterminate:checked~aside .indeterminate,
+#confirmed:checked~aside .confirmed {
+  background:#243f43;
+  color:var(--mint);
+  font-weight:600;
+  box-shadow:inset 3px 0 var(--mint);
+}
+#all:checked~aside .all .count,
+#potential:checked~aside .potential .count,
+#indeterminate:checked~aside .indeterminate .count,
+#confirmed:checked~aside .confirmed .count {color:inherit}
+#all:focus-visible~aside .all,
+#potential:focus-visible~aside .potential,
+#indeterminate:focus-visible~aside .indeterminate,
+#confirmed:focus-visible~aside .confirmed {outline:2px solid white; outline-offset:1px}
+.coverage {border-top:1px solid var(--nav-line); padding-top:1.5rem; margin:1.55rem .7rem 2rem}
+.meter {display:grid; align-content:center; justify-items:center; position:relative; width:9.5rem; aspect-ratio:1; margin:1.2rem auto 1.6rem}
+.meter svg {position:absolute; inset:0; width:100%; height:100%; fill:none; stroke:var(--nav); stroke-width:2}
+.meter circle {stroke:#374758; stroke-width:9}
+.meter circle+circle {stroke:var(--mint)}
+.meter strong {font-size:1.82rem; font-weight:640; letter-spacing:-.05em; color:white; line-height:1.25}
+.meter span {font-size:.73rem; margin-top:.18rem; color:var(--nav-muted); text-align:center; max-width:74%; overflow-wrap:anywhere}
+.measure {display:grid; grid-template-columns:1fr auto; align-items:center; gap:.5rem; font-size:.82rem}
+.measure+.measure {margin-top:1.125rem}
+.ratio {font:normal .8rem/1.25 var(--mono); color:var(--nav-muted)}
+.bar {grid-column:1/-1; grid-row:2; display:flex; gap:3px; height:5px}
+.bar span {flex:1; background:var(--mint); border-radius:1px}
+.bar .gap,.bar:empty {background:#3a495a}
+.version {margin:auto .7rem 0; padding-top:1rem; border-top:1px solid var(--nav-line); justify-content:space-between; color:var(--nav-muted); font-size:.78rem}
+.version span {font:normal .76rem var(--mono)}
+
+/* Findings */
+article {padding:2.15rem var(--pad) 2.75rem; min-width:0; width:100%; max-width:94rem; margin:0 auto}
+.intro,.guide-head {justify-content:space-between; gap:1rem}
+.intro {margin-bottom:1.7rem}
+.intro p {margin-top:.55rem; font-size:.91rem; line-height:1.6; color:var(--muted)}
+.type-filter {position:relative; flex:none; color:var(--body)}
+.type-filter .icon {position:absolute; pointer-events:none; width:1.15rem; height:1.15rem}
+.filter-icon {left:.7rem}
+.type-filter .chevron-icon {right:.58rem}
+select {appearance:none; padding:0 2.25rem 0 2.4rem; border:1px solid var(--line); border-radius:.45rem; min-height:2.5rem; color:inherit; background:var(--paper); font:550 .855rem/1.4 system-ui,sans-serif}
+select:hover {border-color:var(--muted)}
+.ledger {
+  --index-width:max(1.5rem, var(--digits) * .55rem);
+  --column-gap:1rem;
+  --inset:1.35rem;
+  border:1px solid var(--line);
+  border-radius:.75rem;
+  background:var(--paper);
+  min-width:0;
+}
+.grid {
+  display:grid;
+  grid-template-columns:var(--index-width) minmax(0,1.15fr) minmax(6.6rem,.6fr) minmax(0,1.24fr) minmax(8.15rem,.69fr) 1.1rem;
+  align-items:center;
+  gap:var(--column-gap);
+  padding:.94rem var(--inset);
+}
+.columns {font-size:.765rem; color:var(--muted); font-weight:550; background:var(--head); border-radius:.75rem .75rem 0 0; padding-block:.8rem}
+details {border-top:1px solid var(--rule); break-inside:avoid}
+details:last-of-type,details:last-of-type summary {border-radius:0 0 .75rem .75rem}
+summary {list-style:none; color:var(--body); font-size:.875rem}
 summary::-webkit-details-marker {display:none}
-summary:hover,details[open] {background:#f8fbf9}
-.status {justify-self:start; background:var(--light); color:var(--text); padding:4px 11px; border-radius:6px; font-size:13px; font-weight:600}
-.status:before {width:7px; height:7px}
-.arrow {width:8px; height:8px; border-right:1.6px solid; border-bottom:1.6px solid; transform:rotate(45deg); margin:-4px 0 0 2px}
-[open] .arrow {transform:rotate(225deg); margin-top:4px}
-.action {margin:0 24px 20px 74px; padding:10px 16px; background:var(--light); border-left:3px solid var(--accent); font-size:14px}
-.action b {display:block; color:var(--text)}
-.empty {display:none; padding:20px 24px}
-.columns+.empty {display:block}
-#confirmed:checked~.table details:not(.confirmed),
-#potential:checked~.table details:not(.potential),
-#indeterminate:checked~.table details:not(.indeterminate) {display:none}
-#confirmed:checked~.table:not(:has(.confirmed)) .empty,
-#potential:checked~.table:not(:has(.potential)) .empty,
-#indeterminate:checked~.table:not(:has(.indeterminate)) .empty {display:block}
-footer {padding-bottom:30px}
-@media(min-width:950px) {fieldset {margin-top:-40px}}
-@media(max-width:949px) {
-  .summary {grid-template-columns:1fr 1fr}
-  .stat {padding:0 20px; margin:18px 0}
-  .stat:nth-child(3) {border:0}
-  .coverage {padding:18px 20px}
-  fieldset {text-align:left; margin-top:12px}
-  .grid {padding-inline:15px; grid-template-columns:18px 1.1fr .46fr 1.3fr .8fr 10px; gap:10px}
-  .action {margin-inline:42px 15px}
+summary strong,.finding {overflow-wrap:anywhere}
+summary strong {font-weight:600; color:var(--ink); white-space:pre-wrap; letter-spacing:-.012em}
+.index {color:var(--muted); font:normal .745rem/1.4 var(--mono)}
+.scope,.status {gap:.51rem; font-size:.825rem}
+.scope {color:var(--muted)}
+.scope .icon {width:1.125rem; height:1.125rem}
+.path-icon {color:var(--folder)}
+.object-icon {color:var(--cube)}
+.status {font-weight:575}
+.potential .status {color:var(--amber)}
+.indeterminate .status {color:var(--neutral)}
+.confirmed .status {color:var(--accent)}
+.status .icon {width:1.06rem; height:1.06rem; stroke-width:1.9}
+summary .chevron-icon {justify-self:center; color:var(--muted); width:1.25rem; height:1.25rem}
+summary:hover {background:var(--hover)}
+details[open] {background:var(--wash); box-shadow:inset 3px 0 var(--accent)}
+details[open] summary {background:transparent}
+details[open] .chevron-icon {transform:rotate(180deg); color:var(--accent)}
+.action {padding:0 var(--inset) 1.05rem calc(var(--inset) + var(--index-width) + var(--column-gap)); color:var(--body); font-size:.845rem; line-height:1.6}
+.action .icon {vertical-align:-.22em; margin-right:.45rem; color:var(--accent)}
+.action b {color:var(--accent); font-weight:620; margin-right:.55rem}
+.empty {padding:3.75rem 1rem; text-align:center; color:var(--muted); border-top:1px solid var(--line)}
+footer {padding-top:2.3rem; color:var(--body); font-size:.875rem}
+footer h2 {color:var(--ink)}
+dl {display:grid; grid-template-columns:repeat(3,1fr); gap:4%; margin:1.2rem 0}
+dt {margin-bottom:.4rem}
+footer p {padding-top:1rem; border-top:1px solid var(--line); color:var(--muted)}
+
+@media screen {
+  #dark:checked~.report {
+    color-scheme:dark;
+    --bg:#0e151f;
+    --paper:#151f2c;
+    --head:#1a2635;
+    --ink:#f1f5fa;
+    --body:#d4ddea;
+    --muted:#a3b3c6;
+    --line:#334256;
+    --rule:#283646;
+    --hover:#1b2939;
+    --wash:#152f32;
+    --accent:#6ee0bc;
+    --focus:#8ebeff;
+    --amber:#f7b76c;
+    --neutral:#b8c5db;
+    --folder:#87b7f7;
+    --cube:#b7a4ee;
+  }
+  #dark:checked~.report .moon-icon {display:none}
+  #dark:checked~.report .sun-icon {display:inline}
+  #potential:checked~article details:not(.potential),
+  #indeterminate:checked~article details:not(.indeterminate),
+  #confirmed:checked~article details:not(.confirmed) {display:none}
+  .no-both:checked~article .empty {display:block}
+  @supports selector(:has(option:checked)) {
+    .type-filter {display:flex; align-items:center}
+    /* Keep the selector for each row inside the short toolbar, even on large reports. */
+    .intro:has(option[value="path"]:checked)~.ledger details.object,
+    .intro:has(option[value="object"]:checked)~.ledger details.path,
+    .layout:has(option:not([value="both"]):checked) .tab .both {display:none}
+    .layout:has(option[value="path"]:checked) .tab .path,
+    .layout:has(option[value="object"]:checked) .tab .object,
+    .no-path:checked~article .intro:has(option[value="path"]:checked)~.ledger .empty,
+    .no-object:checked~article .intro:has(option[value="object"]:checked)~.ledger .empty {display:block}
+  }
 }
-@media(max-width:740px) {
-  .brand {font-size:17px; gap:7px}
-  .brand svg {width:31px; height:31px}
-  .stamp {letter-spacing:.3px; font-size:10px; padding:6px 8px}
-  .intro {padding:26px 0 20px}
-  .summary {grid-template-columns:1fr 1fr 1fr}
-  .coverage {grid-column:1/-1}
-  .category {font-size:13px}
-  .stat {padding:0 9px; align-items:center}
-  .stat strong {font-size:33px}
-  .stat>span:last-child {font-size:12px; text-align:center}
-  .stat:nth-child(3) {border-left:1px solid var(--rule)}
-  .stat .category:before,.columns,.index {display:none}
-  .review {margin-top:28px}
-  label {font-size:13px; padding:6px 9px; width:calc(50% - 5px); justify-content:center}
-  .grid:not(.columns) {grid-template-columns:minmax(0,1fr) auto 10px; gap:5px 12px}
-  .scope {grid-row:2; font-size:12px}
-  .finding {grid-row:3; grid-column:1/4; color:var(--muted)}
-  .status {font-size:12px; padding:4px 7px}
-  .action {margin:0 15px 15px}
-  footer {font-size:10px}
+@media screen and (max-width:76rem) {
+  :root {--side:14.5rem; --pad:1.55rem}
+  .brand {padding:0 1.25rem}
+  .rail {padding-inline:.8rem}
+  .tab {gap:.6rem; padding:.75rem .65rem}
+  .ledger {--inset:1rem; --column-gap:.6rem}
+  .grid {grid-template-columns:var(--index-width) minmax(0,1.05fr) 6.25rem minmax(0,1.15fr) 7.7rem 1rem}
+  .action {padding-left:calc(.75rem + var(--index-width) + var(--column-gap))}
 }
-@media(max-width:380px) {
-  .summary {display:block}
-  .stat {flex-direction:row; flex-wrap:wrap; margin:12px 0; padding:0 16px; gap:3px}
-  .stat strong {font-size:22px; margin:0}
-  .stat>span:last-child {width:100%; text-align:left}
-  .stamp:before {display:none}
+@media screen and (max-width:64rem) {
+  :root {--pad:4vw; --top:3.75rem}
+  header,.toolbar {display:flex; background:var(--nav); align-items:center; padding:0; border:0}
+  header {padding:0 var(--pad); border-bottom:1px solid var(--nav-line)}
+  .brand {padding:0; border:0; font-size:1.12rem; gap:.5rem}
+  .brand svg {width:1.8rem; height:1.8rem}
+  .toolbar {flex:1; margin-left:1rem; color:var(--nav-muted)}
+  .directory {display:none}
+  .toolbar a,.theme {color:white}
+  .theme {border-color:var(--nav-line); margin-left:.9rem}
+  .theme:hover {background:var(--nav-line)}
+  .layout {display:flex; flex-direction:column; padding:0 var(--pad) 2rem; min-height:0}
+  aside,.rail,article {display:contents}
+  .coverage {
+    order:-2;
+    display:grid;
+    grid-template-columns:6.25rem 1fr 1fr;
+    align-items:center;
+    column-gap:4%;
+    color:var(--nav-text);
+    background:var(--nav);
+    margin:0 calc(-1 * var(--pad));
+    padding:.75rem var(--pad);
+    border:0;
+  }
+  .meter {display:contents}
+  .meter svg,.meter strong {position:static; grid-row:1/3; grid-column:1; justify-self:center}
+  .meter svg {width:6.25rem; height:6.25rem}
+  .meter strong {font-size:1.18rem}
+  .coverage h2 {grid-row:1; grid-column:2; color:var(--nav-text)}
+  .meter span {grid-row:1; grid-column:3; justify-self:end; max-width:none; font-size:.8rem; margin:0}
+  .measure {grid-row:2; gap:.3rem; padding-bottom:.4rem}
+  .measure+.measure {margin:0}
+  .filters {display:grid; grid-template-columns:repeat(4,1fr); gap:.45rem; margin-bottom:1rem; color:var(--body)}
+  .filters h2,.version {display:none}
+  .tab {gap:.4rem; margin:0; color:var(--body); font-size:.84rem; min-height:2.75rem; background:var(--paper); border:1px solid var(--line)}
+  .tab:hover {background:var(--hover)}
+  .tab .count {color:var(--muted)}
+  .tab .potential-icon {color:var(--amber)}
+  .tab .confirmed-icon {color:var(--accent)}
+  .tab .indeterminate-icon {color:var(--neutral)}
+  #all:checked~aside .all,
+  #potential:checked~aside .potential,
+  #indeterminate:checked~aside .indeterminate,
+  #confirmed:checked~aside .confirmed {background:var(--wash); color:var(--accent); border-color:var(--accent); box-shadow:none}
+  #all:focus-visible~aside .all,
+  #potential:focus-visible~aside .potential,
+  #indeterminate:focus-visible~aside .indeterminate,
+  #confirmed:focus-visible~aside .confirmed {outline-color:var(--focus)}
+  .intro {order:-1; margin:1.5rem 0 1rem}
+  .intro p {font-size:.875rem; line-height:1.45; margin-top:.4rem}
+  .ledger {--inset:.875rem}
+  .grid {grid-template-columns:var(--index-width) minmax(0,1fr) 6rem minmax(0,1.1fr) 7.65rem 1rem}
 }
+@media screen and (max-width:49rem) {
+  .filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .columns,.index {display:none}
+  .grid {grid-template-columns:minmax(0,1fr) auto 1rem; gap:.4rem 1rem}
+  summary strong {font-size:.93rem}
+  .status {font-size:.8rem}
+  summary .status {grid-column:2; grid-row:1; justify-self:end}
+  summary .chevron-icon {grid-row:1/3; grid-column:3}
+  .finding {grid-row:2; grid-column:1}
+  .scope {grid-row:2; grid-column:2; justify-self:end; font-size:.8rem}
+  .action {padding-left:var(--inset)}
+  details:first-of-type,details:first-of-type summary {border-top:0; border-top-left-radius:.75rem; border-top-right-radius:.75rem}
+  dl {grid-template-columns:1fr; gap:1rem}
+}
+@media screen and (max-width:37.5rem) {
+  .toolbar a {width:2.4rem; height:2.5rem; justify-content:center}
+  .toolbar a span {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  .toolbar a .icon {width:1.25rem; height:1.25rem}
+  .theme {margin-left:.4rem}
+  .toolbar {margin-left:.75rem; font-size:.76rem}
+  .coverage {grid-template-columns:6rem auto minmax(0,1fr); padding-block:.88rem; gap:.6rem .65rem}
+  .coverage h2 {font-size:.66rem; letter-spacing:.065em}
+  .meter svg,.meter strong {grid-row:1/4}
+  .meter svg {width:6rem; height:6rem}
+  .meter span {font-size:.75rem; text-align:right}
+  .measure {grid-column:2/-1; grid-row:auto; gap:.25rem; padding:0}
+  .measure .bar {height:4px}
+  .intro {display:grid; grid-template-columns:1fr auto; align-items:center; gap:.6rem; margin:1.3rem 0 1rem}
+  .intro>div {display:contents}
+  .intro h1 {font-size:clamp(1.33rem,6.3vw,1.7rem)}
+  .intro p {grid-row:2; grid-column:1/-1; margin:0}
+  .type-filter {grid-column:2; grid-row:1}
+  .filter-icon {display:none}
+  select {padding:0 1.7rem 0 .45rem; font-size:.875rem}
+  .type-filter .chevron-icon {right:.4rem}
+  .tab {font-size:.8rem; gap:.4rem; padding:.65rem .6rem}
+  .tab .icon {width:1rem; height:1rem}
+  .filters {margin-bottom:.8rem}
+  summary strong {grid-column:1/3; font-size:.96rem}
+  summary .chevron-icon {grid-row:1}
+  summary .status {grid-column:2/4; grid-row:3}
+  .scope {grid-column:1; grid-row:3; justify-self:start}
+  .finding {grid-column:1/-1}
+  .action b {display:block; margin-bottom:.2rem}
+  .action .icon {display:none}
+  footer {padding-top:1.7rem}
+}
+@media screen and (max-width:24rem) {
+  .brand {font-size:.985rem; gap:.375rem}
+  .brand svg {width:1.5rem; height:1.5rem}
+  .toolbar {font-size:.7rem; margin-left:.5rem}
+  .theme {border:0; margin-left:0; width:2rem}
+  .toolbar a {width:2rem}
+  .coverage {grid-template-columns:5.25rem auto minmax(0,1fr); gap:.5rem}
+  .meter svg {width:5.25rem; height:5.25rem}
+  .meter strong {font-size:1rem}
+  .meter span {font-size:.7rem}
+  .tab .icon {display:none}
+  .tab {flex-wrap:wrap}
+  .intro h1 {font-size:1.28rem}
+}
+
 @media print {
-  :root {background:white; font-size:12px}
-  header,.summary,.coverage,.status {print-color-adjust:exact}
-  .wrap {width:100%}
-  fieldset {margin-top:0}
-  input,label,.arrow {display:none}
-  .table {overflow:visible}
-  .table details {display:block!important}
-  .table:has(details) .empty {display:none!important}
-  summary {cursor:initial}
-  .action {margin-bottom:8px}
+  @page {margin:10mm 12mm}
+  :root {font-size:9.5pt; --inset:0}
+  .report {background:white}
+  .rail {display:block; min-height:0}
+  .layout {display:flex; flex-direction:column; min-height:0}
+  .layout article {display:contents}
+  header {display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); padding-bottom:.5rem}
+  .brand,.toolbar,aside {background:transparent; color:var(--ink); padding:0; border:0}
+  .brand svg {width:1.75rem; height:1.75rem}
+  .theme,input,a,.chevron-icon,.type-filter,.meter svg,.action svg,.bar,.version,.filters h2 {display:none}
+  .rail {padding:0}
+  .filters,.coverage {display:flex; justify-content:space-between; align-items:center; gap:1rem}
+  .coverage {padding:.4rem 0; margin:.25rem 0; border:0}
+  .coverage h2 {color:var(--body); font-size:.875rem; text-transform:none; letter-spacing:0}
+  .meter,.measure {display:flex; width:auto; aspect-ratio:auto; align-items:center; gap:.6rem; margin:0}
+  .meter strong {color:var(--ink); font-size:1rem}
+  .meter span,.measure .ratio {max-width:none; font-size:.85rem; margin:0; color:var(--body)}
+  .measure+.measure {margin:0}
+  .filters .tab {font-weight:550!important}
+  .tab,.tab .count,.tab .icon {padding:0; color:var(--ink)!important; box-shadow:none!important; background:none!important}
+  .intro {order:-1; margin:1.15rem 0 .7rem}
+  aside {padding-bottom:.5rem; border-bottom:1px solid var(--line)}
+  .intro p {margin-top:.2rem}
+  .ledger {--inset:0; --column-gap:.6rem; --index-width:max(1.8rem, var(--digits) * .55rem); border:0}
+  .grid {grid-template-columns:var(--index-width) minmax(0,1.2fr) 6.5rem minmax(0,1.25fr) 8rem; padding:.35rem 0}
+  details::details-content {content-visibility:visible}
+  details[open] {box-shadow:none; background:none}
+  .action {padding-bottom:.42rem}
+  .action b {color:var(--body)}
+  #all.no-both~article .empty {display:block}
+  footer {break-inside:avoid; padding-top:.85rem; font-size:.81rem}
+  dl {margin:.65rem 0}
+  footer p {padding-top:.6rem}
 }
 </style>
 </head>
 <body>
-<header><div class="wrap line">
-  <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+<main id="top">
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="symbols">
+  <symbol id="icon-directory" viewBox="0 0 24 24">
+    <rect x="9" y="3" width="6" height="5" rx="1"/>
+    <path d="M12 8v4M5 15v-3h14v3"/>
+    <rect x="2" y="15" width="6" height="6" rx="1"/>
+    <rect x="16" y="15" width="6" height="6" rx="1"/>
+  </symbol>
+  <symbol id="icon-guide" viewBox="0 0 24 24">
+    <path d="M12 6C8.5 4 5 4 2 4.8V19c3-.8 6.5-.8 10 1.2C15.5 18.2 19 18.2 22 19V4.8C19 4 15.5 4 12 6Zm0 0v14"/>
+  </symbol>
+  <symbol id="icon-moon" viewBox="0 0 24 24">
+    <path d="M20.8 14.2A9.1 9.1 0 0 1 9.8 3.2a9.1 9.1 0 1 0 11 11Z"/>
+  </symbol>
+  <symbol id="icon-sun" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="4"/>
+    <path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9 6.3 6.3m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/>
+  </symbol>
+  <symbol id="icon-all" viewBox="0 0 24 24">
+    <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+    <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+  </symbol>
+  <symbol id="icon-potential" viewBox="0 0 24 24">
+    <rect x="5" y="5" width="14" height="14" rx="2.5" transform="rotate(45 12 12)"/>
+    <path d="M12 8v4.5m0 3.2v.2" stroke-width="2.1"/>
+  </symbol>
+  <symbol id="icon-indeterminate" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9" stroke-dasharray="3.2 2.45"/>
+    <path d="M9.8 9.1a2.3 2.3 0 1 1 3.5 2.1c-.9.6-1.3.8-1.3 1.8m0 3v.1"/>
+  </symbol>
+  <symbol id="icon-confirmed" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9"/>
+    <path d="m8 12 2.8 2.8L16.5 9"/>
+  </symbol>
+  <symbol id="icon-path" viewBox="0 0 24 24">
+    <path d="M2.5 7V5.8a1.8 1.8 0 0 1 1.8-1.7H9l2.4 2.6h8.2a1.9 1.9 0 0 1 1.9 1.9v9.1a1.9 1.9 0 0 1-1.9 1.9H4.4a1.9 1.9 0 0 1-1.9-1.9Z" fill="currentColor" fill-opacity=".09"/>
+    <path d="M2.5 9.5h19"/>
+  </symbol>
+  <symbol id="icon-object" viewBox="0 0 24 24">
+    <path d="m12 2 9 5v10l-9 5-9-5V7Z" fill="currentColor" fill-opacity=".09"/>
+    <path d="m3 7 9 5 9-5m-9 5v10M7.5 4.5l9 5"/>
+  </symbol>
+  <symbol id="icon-filter" viewBox="0 0 24 24">
+    <path d="M3 5.5h18M6 12h12m-9 6.5h6"/>
+  </symbol>
+  <symbol id="icon-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="icon-return" viewBox="0 0 24 24"><path d="M5 4v9a3 3 0 0 0 3 3h12m-4-4 4 4-4 4"/></symbol>
+  <symbol id="icon-up" viewBox="0 0 24 24"><path d="M12 20V4m-6 6 6-6 6 6"/></symbol>
+</svg>
+
+<input type="checkbox" role="switch" id="dark" aria-label="Dark mode" aria-controls="report">
+<div class="report" id="report">
+  <header>
+    <div class="brand"><svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
   <rect x="1" y="1" width="62" height="62" rx="16" fill="#133b38"/>
   <path d="M17 15v31h15a15.5 15.5 0 0 0 0-31h-4" stroke="#77e6ba" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
   <path d="m26 31 4 4 8-9" stroke="#fff9ed" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
 </svg>
 LogonDigest</div>
-  <div class="stamp">Synthetic data</div>
-</div></header>
-<main class="wrap">
-  <div class="intro"><span class="eyebrow">Directory permissions</span>
-    <h1>Access review</h1>
-    <p>The review covers matching ACL entries. Effective access requires a separate check.</p>
+    <div class="toolbar">
+      <span class="directory"><svg class="icon directory-icon" aria-hidden="true"><use href="#icon-directory"/></svg>Active Directory</span>
+      <span class="source">Sample report</span>
+      <a href="#guide"><svg class="icon guide-icon" aria-hidden="true"><use href="#icon-guide"/></svg><span>Reading guide</span></a>
+      <label class="theme" for="dark" title="Dark mode"><svg class="icon moon-icon" aria-hidden="true"><use href="#icon-moon"/></svg><svg class="icon sun-icon" aria-hidden="true"><use href="#icon-sun"/></svg></label>
+    </div>
+  </header>
+  <div class="layout">
+    <input type="radio" name="filter" id="all" class="" aria-controls="results" checked><input type="radio" name="filter" id="potential" class="" aria-controls="results"><input type="radio" name="filter" id="indeterminate" class="no-object" aria-controls="results"><input type="radio" name="filter" id="confirmed" class="" aria-controls="results">
+    <aside aria-label="Filter findings">
+      <div class="rail">
+        <div class="filters"><h2>Findings</h2><label for="all" class="tab all"><svg class="icon all-icon" aria-hidden="true"><use href="#icon-all"/></svg>All findings <span class="count both">12</span><span class="count path">6</span><span class="count object">6</span></label><label for="potential" class="tab potential"><svg class="icon potential-icon" aria-hidden="true"><use href="#icon-potential"/></svg>Potential <span class="count both">3</span><span class="count path">1</span><span class="count object">2</span></label><label for="indeterminate" class="tab indeterminate"><svg class="icon indeterminate-icon" aria-hidden="true"><use href="#icon-indeterminate"/></svg>Indeterminate <span class="count both">3</span><span class="count path">3</span><span class="count object">0</span></label><label for="confirmed" class="tab confirmed"><svg class="icon confirmed-icon" aria-hidden="true"><use href="#icon-confirmed"/></svg>Confirmed <span class="count both">6</span><span class="count path">2</span><span class="count object">4</span></label></div>
+        <section class="coverage">
+          <h2>Coverage</h2>
+          <div class="meter">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <circle cx="60" cy="60" r="52"/>
+      <circle cx="60" cy="60" r="52" pathLength="100"
+        stroke-dasharray="75.000000 100" transform="rotate(-90 60 60)"/>
+      <path d="M60 2v14" transform="rotate(0.0000 60 60)"/><path d="M60 2v14" transform="rotate(30.0000 60 60)"/><path d="M60 2v14" transform="rotate(60.0000 60 60)"/><path d="M60 2v14" transform="rotate(90.0000 60 60)"/><path d="M60 2v14" transform="rotate(120.0000 60 60)"/><path d="M60 2v14" transform="rotate(150.0000 60 60)"/><path d="M60 2v14" transform="rotate(180.0000 60 60)"/><path d="M60 2v14" transform="rotate(210.0000 60 60)"/><path d="M60 2v14" transform="rotate(240.0000 60 60)"/><path d="M60 2v14" transform="rotate(270.0000 60 60)"/><path d="M60 2v14" transform="rotate(300.0000 60 60)"/><path d="M60 2v14" transform="rotate(330.0000 60 60)"/>
+    </svg>
+    <strong>75.0%</strong><span>9/12 assessed</span>
   </div>
-  <section class="summary" aria-label="Review coverage">
-    <div class="coverage"><span class="category">Review coverage</span>
-      <div class="rate">75.0%<small>9/12</small></div>
-      <div aria-hidden="true"><progress value="9" max="12"></progress></div>
-      <div class="scope-totals"><span>Paths <b>3/6</b></span><span>Objects <b>6/6</b></span></div>
-    </div><div class="stat confirmed"><span class="category">Confirmed</span><strong>6</strong><span>No matching allow entry</span></div><div class="stat potential"><span class="category">Potential</span><strong>3</strong><span>Access needs validation</span></div><div class="stat indeterminate"><span class="category">Indeterminate</span><strong>3</strong><span>Evidence is insufficient</span></div>
-  </section>
-  <section class="review">
-    <h2>Observations</h2>
-    <fieldset><legend>Filter by confidence</legend>
-      <input type="radio" name="filter" id="all" checked><label for="all">All <span>12</span></label><input type="radio" name="filter" id="confirmed"><label for="confirmed">Confirmed <span>6</span></label><input type="radio" name="filter" id="potential"><label for="potential">Potential <span>3</span></label><input type="radio" name="filter" id="indeterminate"><label for="indeterminate">Indeterminate <span>3</span></label>
-      <div class="table">
-        <div class="grid columns" aria-hidden="true">
-          <span>#</span><span>Subject</span><span>Type</span>
-          <span>Evidence</span><span>Confidence</span>
+          <div class="measure">
+    <span>Paths</span>
+    <span class="bar" aria-hidden="true"><span></span><span></span><span></span><span class="gap"></span><span class="gap"></span><span class="gap"></span></span>
+    <span class="ratio">3/6</span>
+  </div><div class="measure">
+    <span>AD objects</span>
+    <span class="bar" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></span>
+    <span class="ratio">6/6</span>
+  </div>
+        </section>
+        <div class="version">LogonDigest <span>v0.2.0</span></div>
+      </div>
+    </aside>
+    <article>
+      <div class="intro">
+        <div>
+          <h1>Access review</h1>
+          <p>An ACL entry shows a declared permission. Verify effective access separately.</p>
         </div>
-        <details class="potential">
+        <label class="type-filter">
+          <svg class="icon filter-icon" aria-hidden="true"><use href="#icon-filter"/></svg>
+          <select aria-label="Filter by type" aria-controls="results">
+            <option value="both">All types</option>
+            <option value="path">Paths</option>
+            <option value="object">AD objects</option>
+          </select>
+          <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
+        </label>
+      </div>
+      <section id="results" class="ledger" aria-label="Findings" style="--digits:2">
+        <div class="grid columns" aria-hidden="true">
+          <span>#</span><span>Resource</span><span>Type</span>
+          <span>ACL evidence</span><span>Confidence</span>
+        </div>
+        <details class="potential path" open>
     <summary class="grid">
       <span class="index">01</span>
-      <strong>Studio shared folder</strong>
-      <span class="scope">Path</span>
-      <span class="finding">Allow entry observed</span>
-      <span class="status">Potential</span>
-      <span class="arrow" aria-hidden="true"></span>
+      <strong dir="auto">Studio shared folder</strong>
+      <span class="scope"><svg class="icon path-icon" aria-hidden="true"><use href="#icon-path"/></svg>Path</span>
+      <span class="finding">Allow entry found</span>
+      <span class="status"><svg class="icon potential-icon" aria-hidden="true"><use href="#icon-potential"/></svg>Potential</span>
+      <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><b>Review step</b> Ask the owner to confirm effective access and business need.</div>
-    </details><details class="indeterminate">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Review step</b> Ask the owner to confirm effective access and the business need.</div>
+  </details><details class="indeterminate path">
     <summary class="grid">
       <span class="index">02</span>
-      <strong>Studio profile</strong>
-      <span class="scope">Path</span>
+      <strong dir="auto">Studio profile</strong>
+      <span class="scope"><svg class="icon path-icon" aria-hidden="true"><use href="#icon-path"/></svg>Path</span>
       <span class="finding">ACL unavailable</span>
-      <span class="status">Indeterminate</span>
-      <span class="arrow" aria-hidden="true"></span>
+      <span class="status"><svg class="icon indeterminate-icon" aria-hidden="true"><use href="#icon-indeterminate"/></svg>Indeterminate</span>
+      <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><b>Review step</b> Record the gap and ask the owner for a verified access review.</div>
-    </details><details class="confirmed">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Review step</b> Ask the owner for a readable copy of the ACL.</div>
+  </details><details class="confirmed path">
     <summary class="grid">
       <span class="index">03</span>
-      <strong>Design archive</strong>
-      <span class="scope">Path</span>
+      <strong dir="auto">Design archive</strong>
+      <span class="scope"><svg class="icon path-icon" aria-hidden="true"><use href="#icon-path"/></svg>Path</span>
       <span class="finding">No matching allow entry</span>
-      <span class="status">Confirmed</span>
-      <span class="arrow" aria-hidden="true"></span>
+      <span class="status"><svg class="icon confirmed-icon" aria-hidden="true"><use href="#icon-confirmed"/></svg>Confirmed</span>
+      <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><b>Review step</b> Keep this result scoped to the reviewed ACL. Other access may exist.</div>
-    </details><details class="potential">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Review step</b> Limit this conclusion to the ACL reviewed. Other permissions may grant access.</div>
+  </details><details class="potential object">
     <summary class="grid">
       <span class="index">04</span>
-      <strong>Printing service</strong>
-      <span class="scope">Object</span>
-      <span class="finding">Allow entry observed</span>
-      <span class="status">Potential</span>
-      <span class="arrow" aria-hidden="true"></span>
+      <strong dir="auto">Printing service</strong>
+      <span class="scope"><svg class="icon object-icon" aria-hidden="true"><use href="#icon-object"/></svg>AD object</span>
+      <span class="finding">Allow entry found</span>
+      <span class="status"><svg class="icon potential-icon" aria-hidden="true"><use href="#icon-potential"/></svg>Potential</span>
+      <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><b>Review step</b> Ask the owner to confirm effective access and business need.</div>
-    </details><details class="indeterminate">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Review step</b> Ask the owner to confirm effective access and the business need.</div>
+  </details><details class="indeterminate path">
     <summary class="grid">
       <span class="index">05</span>
-      <strong>Finance records</strong>
-      <span class="scope">Path</span>
+      <strong dir="auto">Finance records</strong>
+      <span class="scope"><svg class="icon path-icon" aria-hidden="true"><use href="#icon-path"/></svg>Path</span>
       <span class="finding">Allow and deny entries</span>
-      <span class="status">Indeterminate</span>
-      <span class="arrow" aria-hidden="true"></span>
+      <span class="status"><svg class="icon indeterminate-icon" aria-hidden="true"><use href="#icon-indeterminate"/></svg>Indeterminate</span>
+      <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><b>Review step</b> Have the owner review restrictions and group membership.</div>
-    </details><details class="confirmed">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Review step</b> Review restrictions and group membership with the owner.</div>
+  </details><details class="confirmed object">
     <summary class="grid">
       <span class="index">06</span>
-      <strong>Operations team</strong>
-      <span class="scope">Object</span>
+      <strong dir="auto">Operations team</strong>
+      <span class="scope"><svg class="icon object-icon" aria-hidden="true"><use href="#icon-object"/></svg>AD object</span>
       <span class="finding">No matching allow entry</span>
-      <span class="status">Confirmed</span>
-      <span class="arrow" aria-hidden="true"></span>
+      <span class="status"><svg class="icon confirmed-icon" aria-hidden="true"><use href="#icon-confirmed"/></svg>Confirmed</span>
+      <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><b>Review step</b> Keep this result scoped to the reviewed ACL. Other access may exist.</div>
-    </details><details class="potential">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Review step</b> Limit this conclusion to the ACL reviewed. Other permissions may grant access.</div>
+  </details><details class="potential object">
     <summary class="grid">
       <span class="index">07</span>
-      <strong>Editorial team</strong>
-      <span class="scope">Object</span>
-      <span class="finding">Allow entry observed</span>
-      <span class="status">Potential</span>
-      <span class="arrow" aria-hidden="true"></span>
+      <strong dir="auto">Editorial team</strong>
+      <span class="scope"><svg class="icon object-icon" aria-hidden="true"><use href="#icon-object"/></svg>AD object</span>
+      <span class="finding">Allow entry found</span>
+      <span class="status"><svg class="icon potential-icon" aria-hidden="true"><use href="#icon-potential"/></svg>Potential</span>
+      <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><b>Review step</b> Ask the owner to confirm effective access and business need.</div>
-    </details><details class="confirmed">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Review step</b> Ask the owner to confirm effective access and the business need.</div>
+  </details><details class="confirmed path">
     <summary class="grid">
       <span class="index">08</span>
-      <strong>Production profile</strong>
-      <span class="scope">Path</span>
+      <strong dir="auto">Production profile</strong>
+      <span class="scope"><svg class="icon path-icon" aria-hidden="true"><use href="#icon-path"/></svg>Path</span>
       <span class="finding">No matching allow entry</span>
-      <span class="status">Confirmed</span>
-      <span class="arrow" aria-hidden="true"></span>
+      <span class="status"><svg class="icon confirmed-icon" aria-hidden="true"><use href="#icon-confirmed"/></svg>Confirmed</span>
+      <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><b>Review step</b> Keep this result scoped to the reviewed ACL. Other access may exist.</div>
-    </details><details class="indeterminate">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Review step</b> Limit this conclusion to the ACL reviewed. Other permissions may grant access.</div>
+  </details><details class="indeterminate path">
     <summary class="grid">
       <span class="index">09</span>
-      <strong>Research archive</strong>
-      <span class="scope">Path</span>
+      <strong dir="auto">Research archive</strong>
+      <span class="scope"><svg class="icon path-icon" aria-hidden="true"><use href="#icon-path"/></svg>Path</span>
       <span class="finding">Local path only</span>
-      <span class="status">Indeterminate</span>
-      <span class="arrow" aria-hidden="true"></span>
+      <span class="status"><svg class="icon indeterminate-icon" aria-hidden="true"><use href="#icon-indeterminate"/></svg>Indeterminate</span>
+      <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><b>Review step</b> Ask the endpoint owner to review local permissions.</div>
-    </details><details class="confirmed">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Review step</b> Ask the device owner to review local permissions.</div>
+  </details><details class="confirmed object">
     <summary class="grid">
       <span class="index">10</span>
-      <strong>Guest services</strong>
-      <span class="scope">Object</span>
+      <strong dir="auto">Guest services</strong>
+      <span class="scope"><svg class="icon object-icon" aria-hidden="true"><use href="#icon-object"/></svg>AD object</span>
       <span class="finding">No matching allow entry</span>
-      <span class="status">Confirmed</span>
-      <span class="arrow" aria-hidden="true"></span>
+      <span class="status"><svg class="icon confirmed-icon" aria-hidden="true"><use href="#icon-confirmed"/></svg>Confirmed</span>
+      <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><b>Review step</b> Keep this result scoped to the reviewed ACL. Other access may exist.</div>
-    </details><details class="confirmed">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Review step</b> Limit this conclusion to the ACL reviewed. Other permissions may grant access.</div>
+  </details><details class="confirmed object">
     <summary class="grid">
       <span class="index">11</span>
-      <strong>Studio laptops</strong>
-      <span class="scope">Object</span>
+      <strong dir="auto">Studio laptops</strong>
+      <span class="scope"><svg class="icon object-icon" aria-hidden="true"><use href="#icon-object"/></svg>AD object</span>
       <span class="finding">No matching allow entry</span>
-      <span class="status">Confirmed</span>
-      <span class="arrow" aria-hidden="true"></span>
+      <span class="status"><svg class="icon confirmed-icon" aria-hidden="true"><use href="#icon-confirmed"/></svg>Confirmed</span>
+      <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><b>Review step</b> Keep this result scoped to the reviewed ACL. Other access may exist.</div>
-    </details><details class="confirmed">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Review step</b> Limit this conclusion to the ACL reviewed. Other permissions may grant access.</div>
+  </details><details class="confirmed object">
     <summary class="grid">
       <span class="index">12</span>
-      <strong>Library group</strong>
-      <span class="scope">Object</span>
+      <strong dir="auto">Library group</strong>
+      <span class="scope"><svg class="icon object-icon" aria-hidden="true"><use href="#icon-object"/></svg>AD object</span>
       <span class="finding">No matching allow entry</span>
-      <span class="status">Confirmed</span>
-      <span class="arrow" aria-hidden="true"></span>
+      <span class="status"><svg class="icon confirmed-icon" aria-hidden="true"><use href="#icon-confirmed"/></svg>Confirmed</span>
+      <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><b>Review step</b> Keep this result scoped to the reviewed ACL. Other access may exist.</div>
-    </details>
-        <p class="empty">No matching observations.</p>
-      </div>
-    </fieldset>
-  </section>
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Review step</b> Limit this conclusion to the ACL reviewed. Other permissions may grant access.</div>
+  </details>
+        <p class="empty" role="status">No findings for this selection.</p>
+      </section>
+      <footer id="guide">
+        <div class="guide-head"><h2>Reading guide</h2><a href="#top">Back to top<svg class="icon up-icon" aria-hidden="true"><use href="#icon-up"/></svg></a></div>
+        <dl><div class="potential"><dt class="status"><svg class="icon potential-icon" aria-hidden="true"><use href="#icon-potential"/></svg>Potential</dt><dd>The access control list (ACL) contains a matching allow entry. Verify its effect.</dd></div><div class="indeterminate"><dt class="status"><svg class="icon indeterminate-icon" aria-hidden="true"><use href="#icon-indeterminate"/></svg>Indeterminate</dt><dd>Evidence is missing or conflicting. This check still counts toward the total.</dd></div><div class="confirmed"><dt class="status"><svg class="icon confirmed-icon" aria-hidden="true"><use href="#icon-confirmed"/></svg>Confirmed</dt><dd>No matching allow entry was found in the ACL reviewed. Other access may exist.</dd></div></dl>
+        <p>Coverage is the share of findings that could be assessed. It does not measure security.</p>
+      </footer>
+    </article>
+  </div>
+</div>
 </main>
-<footer class="wrap line"><span>LogonDigest · v0.2.0</span><span>Generated locally</span></footer>
 </body></html>

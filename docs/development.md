@@ -22,8 +22,24 @@ To refresh demo artifacts, render them into an empty output directory, review th
 
 ```sh
 logondigest demo --json audit-demo.json --html report-demo.html
-logondigest report audit-demo.json --lang fr --html report-fr.html
+logondigest demo --lang fr --html report-fr.html
 ```
+
+Compare these exports with `examples/audit.json`, `examples/report.html` and `examples/report-fr.html`. The French demo uses localized fictional names. The `report` command preserves the labels in its input.
+
+With JavaScript disabled, select **Indeterminate**. Switching from **Paths** to **AD objects** should change the count from three to zero without changing the coverage. Toggle dark mode using the keyboard. Check both themes on narrow and wide screens. Print the filtered demo in Chromium and verify that the printout has a light background and includes all twelve observations and review steps.
+
+### README screenshots
+
+Capture the [English demo](../examples/report.html) in Chromium with the network and JavaScript disabled. Start each view from the top of a freshly opened report. The dimensions below are in CSS pixels.
+
+| Screenshot | Viewport | Scale | Filters and expanded rows |
+| --- | --- | --- | --- |
+| [Desktop](assets/report.png) | 1220 × 927 | 1.5× | Leave the default view open with all twelve findings visible |
+| [Dark mode](assets/report-dark.png) | 1200 × 736 | 1.5× | Switch to dark mode. Select **Paths** and **Indeterminate**. Expand **Studio profile** and **Finance records** |
+| [Mobile](assets/report-mobile.png) | 390 × 736 | 2× | Select **AD objects** and **Potential**. Expand **Printing service** |
+
+Check that the filtered views show three paths and two AD objects respectively. All three views should still show 9/12 assessed.
 
 ## Dependency review
 
