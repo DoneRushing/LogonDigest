@@ -1,7 +1,7 @@
 ![LogonDigest · Active Directory access reviews](docs/assets/banner.svg)
 
 [![Python 3.10 to 3.14](https://img.shields.io/badge/Python-3.10–3.14-235d52)](#compatibility)
-[![Offline package coverage target 95%](https://img.shields.io/badge/offline_coverage_target-95%25-197555)](docs/development.md#verification)
+[![Python coverage target 100%](https://img.shields.io/badge/Python_coverage_target-100%25-197555)](docs/development.md#verification)
 [![MIT license](https://img.shields.io/badge/license-MIT-334956)](LICENSE)
 
 [Report preview](#report-preview) · [Compare audits](#compare-audits) · [Evidence and limitations](docs/evidence.md) · [Releases](https://github.com/DoneRushing/LogonDigest/releases) · [French guide](docs/fr.md)
@@ -46,7 +46,9 @@ logondigest demo --json exports/audit.json --after-json exports/audit-after.json
 Coverage 9/12 (75.0%)
 ```
 
-The HTML contains no scripts, telemetry, external fonts or API calls. Filter counts reflect the selected resource type. Coverage always applies to the whole audit. Choose a trusted private directory and fresh file names for each export.
+Use **Search** to find a resource by name or ID. Open a row to copy its ID. The type and confidence filters narrow the list while coverage stays tied to the whole audit.
+
+Reports work offline. A small embedded script handles search, copying and page jumps. With JavaScript disabled you can still open each row, select its ID, use the audit filters and browse numbered pages. There are no remote assets, API calls or analytics. Use a private directory and fresh file names for every export.
 
 To validate an existing [audit file](examples/audit.json) and generate an English report, run the following command.
 
@@ -68,15 +70,31 @@ logondigest compare exports/audit.json exports/audit-after.json \
 
 [![Comparison of two fictional audits with the review owner, justification and next review date](docs/assets/comparison.png)](examples/comparison.html)
 
-**Studio shared folder** needs confirmation because its matching allow entry disappeared. **Printing service** is unverifiable because its ACL became unreadable. **Editorial team** is missing from the later audit, so the review scope needs checking. Eight resources have unchanged evidence.
+**Studio shared folder** needs confirmation because its matching allow entry disappeared. **Printing service** is unverifiable because its ACL became unreadable. **Editorial team** is missing from the later audit, so the review scope needs checking. Eight resources have the same finding. An underlying ACL may still have changed.
 
-The screenshot uses the [sample decisions](examples/tracking.json). Use [`logondigest track`](docs/comparison.md) to assign an owner, record a decision and schedule the next review. Decisions never change the evidence. Comparison requires complete v2 audits created with the same identity key. Legacy reports remain readable.
+The two audits share **11 of 13 distinct resources (84.6% overlap)**. A warning appears if there are no shared IDs. Check the source, collection settings and dates before interpreting a change. Comparison requires two complete v2 audits from the same identity space. Legacy audits remain readable.
+
+The screenshot uses [sample decisions](examples/tracking.json). Use [`logondigest track`](docs/comparison.md) to record the owner, decision and next review. Filter by owner, status or deadline. If a permission returns after closure, **Needs review** preserves the previous decision and its justification. **Overdue** uses the local date at export or a specific `--as-of YYYY-MM-DD`. Save the updated register with `--save-tracking` to carry flags forward.
+
+[![A returned permission marked Needs review with the previous decision, owner and overdue date](docs/assets/revalidation.png)](docs/comparison.md#when-a-permission-returns)
 
 ## Large reports
 
-Through **10,000 observations**, a report stays in a single HTML file. The standard audit prints every finding, even when filtered. Above that threshold, open the summary and select a reason to browse up to 250 findings per detail page. Copy the HTML file and its `.pages/` folder together, keeping both names unchanged. Printing covers the current page only.
+Up to and including **10,000 observations**, you get one HTML file. Printing includes all findings, even when the screen is filtered. Comparisons count distinct IDs across both audits.
 
-Comparisons use the same threshold on the union of resource IDs and group the pages by change. Everything works offline. Treat the entire export, including the detail pages and tracking files, as sensitive.
+Above that limit, `--html review.html` creates three outputs.
+
+| Output | How to use it |
+| --- | --- |
+| `review.html` | Open the summary and select a reason or a change type |
+| `review.html.pages/` | Keep this folder beside the summary. Each page contains up to 250 rows |
+| `review.html.zip` | Transfer this archive and extract all files before opening `review.html` |
+
+Choose **Search all resources** to search every group, or **Go to page** to jump within a group. **All pages** lists every page by number. Print the current page only. Each export has a unique reference so identically named reports cannot silently load one another’s pages.
+
+[![Offline search across 10,001 fictional resources with local status and deadline filters](docs/assets/search.png)](docs/assets/search.png)
+
+The ZIP is **unencrypted**. It includes the report and its search index. Protect it like the original review. See [security and data handling](SECURITY.md).
 
 ## Reading a result
 
@@ -86,7 +104,7 @@ Comparisons use the same threshold on the union of resource IDs and group the pa
 | **Potential** | A matching allow entry was observed | Ask the owner to verify effective access and business need |
 | **Indeterminate** | Evidence was unavailable, incomplete, conflicting or out of scope | Document the gap and request owner verification |
 
-A configuration reference is a separate confirmed fact. It does not prove execution. The [evidence guide](docs/evidence.md) covers missing descriptors, inheritance, mixed entries and false positives.
+A warning identifies conflicting source records excluded from coverage. Confirmed duplicates are counted separately. A configuration reference is a separate confirmed fact. It does not prove execution. The [evidence guide](docs/evidence.md) covers missing descriptors, inheritance, mixed entries and false positives.
 
 ## BloodHound CE view
 
@@ -101,9 +119,9 @@ The [LogonPath schema](schema/schema.json) marks all five relationship kinds as 
 | Component | Support or verification |
 | --- | --- |
 | Reporting CLI | Python 3.10–3.14 on Linux. No third-party runtime packages |
-| Browser | Chromium, Firefox and WebKit with JavaScript disabled. The single-file type filter uses CSS `:has()` |
+| Browser | Chromium, Firefox and WebKit with and without JavaScript. The single-file type filter uses CSS `:has()` |
 | [Audit JSON](schema/audit.schema.json) | UTF-8, up to 16 MiB on import and export. Read v1 and v2, compare only complete v2 pairs |
-| [Follow-up](docs/comparison.md) | `logondigest.tracking/1` stores decisions separately. `logondigest.comparison/1` contains evidence changes only |
+| [Follow-up](docs/comparison.md) | Read v1 and v2 tracking files. Save `logondigest.tracking/2`. `logondigest.comparison/1` omits private decisions |
 | Source checkout | `logondigest.py` delegates to `adapters/`. The original directory and file integrations remain source-only |
 | Directory transport | Verified LDAPS only, no automatic downgrade or referral chasing |
 | Optional API | Verified HTTPS only, no redirects. Response handling tested with mocks |

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 · Unreleased
+
+- Flag changed evidence after a closed decision as `needs_review`, retain the previous status and highlight overdue dates. Use `compare --as-of` for a reproducible snapshot. Tracking v1 remains readable. New registers use v2.
+- Display the intersection and union of audit IDs, warn about disjoint scopes and record source context in new local v2 audits. Separate ambiguous object records from verified duplicates and exclude them from coverage.
+- Keep the 10,000-row boundary. Larger reports receive a unique export reference, numbered pages, a global search index and an unencrypted ZIP. Invalid destinations fail cleanly at either size.
+- Add offline search, direct page entry, selectable IDs and owner, status and deadline filters. One hash-authorized local script enhances the native HTML. The numbered index remains usable without JavaScript.
+- Require 100% combined Python line and branch coverage in local verification. Add optional, offline Playwright checks and refresh the screenshots.
+
 ## 0.2.0 · 2026-12-31
 
 ### Offline reviews

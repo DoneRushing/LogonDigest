@@ -19,7 +19,9 @@ Dans `report-fr.html`, les compteurs des filtres suivent le type de ressource s�
 
 Pour relire un rapport, utilise `logondigest report audit-demo.json --lang fr --html report-relecture.html`. Les noms des ressources importées restent ceux du JSON. Choisis un nouveau nom à chaque export. Les fichiers existants restent intacts.
 
-Au-delà de **10 000 observations**, le fichier HTML devient une synthèse. Choisis un motif pour consulter les pages de détail de 250 observations maximum. Garde le dossier `.pages` à côté du fichier, sans les renommer. L’impression se limite à la page ouverte.
+Au-delà de **10 000 observations**, le fichier HTML devient une synthèse. Choisis un motif pour consulter les pages de détail de 250 observations maximum. Le fichier `.html.zip` contient la synthèse, le dossier `.pages` et l’index. Il est **non chiffré**. Extrais toute l’archive dans un dossier privé. Chaque export a sa propre référence pour éviter de mélanger deux audits. L’impression se limite à la page ouverte.
+
+**Rechercher dans tout le rapport** permet de retrouver une ressource par nom ou identifiant et d’ouvrir directement la ligne correspondante. **Aller à la page** donne accès à un numéro dans le groupe sélectionné. Sans JavaScript, utilise **Toutes les pages** et sélectionne l’identifiant à la main. Le script intégré fonctionne sans réseau.
 
 ## Comparer deux audits
 
@@ -34,6 +36,12 @@ logondigest compare audit-demo.json audit-apres.json --lang fr \
 ```
 
 Dans le second audit, le dossier du studio n’a plus d’autorisation correspondante. La correction reste à confirmer. L’ACL du service d’impression est devenue illisible, sa vérification est impossible. L’équipe de rédaction a disparu, ce qui demande de vérifier le périmètre. Huit constats restent identiques. Une disparition ne clôture jamais le suivi.
+
+Le recouvrement correspond aux 11 ressources communes sur les 13 ressources distinctes, soit 84,6 %. Un avertissement signale un recouvrement nul, une différence de sources ou de paramètres, ou des dates inversées. Les identités ambiguës sont comptées séparément des doublons et exclues de la couverture.
+
+Une décision clôturée dont le constat change passe **À revalider**. La décision précédente, le responsable, la justification et l’échéance restent visibles. Utilise `--tracking ancien.json --save-tracking suivant.json` pour conserver l’alerte au prochain audit. Seul un statut explicite via `track --status` permet de la lever. Les anciens registres v1 restent lisibles. Les nouvelles copies sont au format v2.
+
+Les filtres par responsable, statut et échéance fonctionnent sur la comparaison avec suivi. Le rapport affiche les retards à la date locale d’export ou à celle fixée par `--as-of 2026-12-31`. Régénère le rapport pour actualiser les alertes. Aucun message n’est envoyé.
 
 La comparaison exige deux audits v2 complets provenant du même espace d’identifiants. Le rapport reste lisible pour un audit v1, dont la complétude est inconnue. Un audit marqué partiel reste consultable avec un avertissement et un code de sortie 1. Consulte le [guide du suivi](comparison.md) pour les limites et la reprise des décisions.
 

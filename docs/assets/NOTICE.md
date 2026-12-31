@@ -1,6 +1,6 @@
 # Artwork and credits
 
-The repository's [MIT license](../../LICENSE) covers the original [LogonDigest logo](../../src/logondigest/reporting/logo.svg), [report icons](../../src/logondigest/reporting/icons.svg), [banner](banner.svg) and report screenshots. The [desktop](report.png), [dark mode](report-dark.png) and [mobile](report-mobile.png) views all show the same [fictional report](../../examples/report.html).
+The repository's [MIT license](../../LICENSE) covers the original [LogonDigest logo](../../src/logondigest/reporting/logo.svg), [report icons](../../src/logondigest/reporting/icons.svg), [banner](banner.svg) and report screenshots. The [desktop](report.png), [dark mode](report-dark.png) and [mobile](report-mobile.png) views all show the same [fictional report](../../examples/report.html). The [comparison](comparison.png), [revalidation](revalidation.png) and [search](search.png) images use fictional reviews and team names.
 
 [BloodHound CE screenshot](bloodhound.png) shows the official [BloodHound CE v9.11.2 frontend](https://github.com/SpecterOps/BloodHound/tree/v9.11.2/cmd/ui), © Specter Ops, Inc. The frontend is distributed under the [Apache License 2.0](LICENSE-BloodHound.txt). BloodHound and SpecterOps names and marks belong to their owners. No affiliation or endorsement is implied.
 

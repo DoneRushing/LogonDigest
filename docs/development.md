@@ -12,6 +12,7 @@
 | `tools/verify.py` | Local quality checks, build and clean wheel installation |
 | `tests/unit/` | Offline package and input contract tests |
 | `tests/adapters/` | Mocked failure handling, scope boundaries and example consistency |
+| `tests/browser/check_reports.py` | Optional browser interaction checks on synthetic reports |
 
 ## Verification
 
@@ -23,7 +24,7 @@ python tools/verify.py
 
 The command runs Ruff lint and format checks, mypy, pytest with branch coverage, a build from the source distribution and a clean wheel installation. Tests block socket connections, binding and DNS resolution. No credentials, directory, file server or BloodHound deployment are required. The build reuses the installed development tools and the clean installation uses the local wheel with package indexes disabled.
 
-The minimum combined line and branch coverage is 90% overall, 95% for the offline package and 90% for `adapters/legacy.py`. Tests cover a 100,000-observation round trip, the exact 10,000-row boundary, comparison by stable ID, decision validation and failure handling. The [BloodHound status definitions](https://github.com/SpecterOps/BloodHound/blob/v9.11.2/packages/javascript/bh-shared-ui/src/utils/jobs.ts#L62-L73) distinguish completed, canceled and partially completed jobs.
+The local check requires **100% Python line and branch coverage** across `src/logondigest` and `adapters`. It also checks the offline package and `adapters/legacy.py` individually. No application files or lines are excluded. This measures execution of Python code. Browser behavior, live service compatibility and correctness of every possible input require separate checks. Tests cover a 100,000-observation round trip, the exact 10,000-row boundary, comparison by stable ID, decision validation and failure handling. The [BloodHound status definitions](https://github.com/SpecterOps/BloodHound/blob/v9.11.2/packages/javascript/bh-shared-ui/src/utils/jobs.ts#L62-L73) distinguish completed, canceled and partially completed jobs.
 
 To refresh demo artifacts, render them into an empty output directory, review the differences and then update the checked-in copies. The CLI intentionally refuses overwrites.
 
@@ -36,18 +37,34 @@ Follow the [comparison walkthrough](comparison.md) to generate the decision regi
 
 With JavaScript disabled, select **Indeterminate**. Switching from **Paths** to **AD objects** should change the count from three to zero without changing the coverage. Toggle dark mode using the keyboard. Check both themes on narrow and wide screens. Print the filtered demo in Chromium and verify that the printout has a light background and includes all twelve observations and review steps.
 
+### Browser checks
+
+The optional Playwright test starts from invented data and extracts the automatically generated ZIP. Install the project in editable mode in the test environment so changes are visible. Browser installation requires network access once. The test itself intercepts network requests and reads local files only.
+
+```sh
+python -m pip install -e ".[dev]" playwright
+python -m playwright install chromium firefox webkit
+python tests/browser/check_reports.py --browser chromium --rows 100000
+python tests/browser/check_reports.py --browser firefox --file --rows 100000
+python tests/browser/check_reports.py --browser webkit --file --rows 100000
+```
+
+The default is 10,001 rows. Use `--file` to exercise real file URLs on systems that permit them. Otherwise Playwright fulfills every report request from the temporary directory. The scenarios cover both JavaScript modes, mobile widths, direct access to page 200 of 400, searching for the last ID, reviewer filters, HTML escaping, clipboard denial and access to every page through native links.
+
 ### README screenshots
 
-Capture the [English demo](../examples/report.html) in Chromium with the network and JavaScript disabled. Start each view from the top of a freshly opened report. The dimensions below are in CSS pixels.
+Capture the [English demo](../examples/report.html) in Chromium with network access disabled and the bundled controls enabled. Start each view from the top of a freshly opened report. The dimensions below are in CSS pixels.
 
 | Screenshot | Viewport | Scale | Filters and expanded rows |
 | --- | --- | --- | --- |
-| [Desktop](assets/report.png) | 1220 × 927 | 1.5× | Leave the default view open with all twelve findings visible |
-| [Dark mode](assets/report-dark.png) | 1200 × 736 | 1.5× | Switch to dark mode. Select **Paths** and **Indeterminate**. Expand **Studio profile** and **Finance records** |
-| [Mobile](assets/report-mobile.png) | 390 × 736 | 2× | Select **AD objects** and **Potential**. Expand **Printing service** |
+| [Desktop](assets/report.png) | 1220 × 1045 | 1.5× | Leave the default view open with all twelve findings visible |
+| [Dark mode](assets/report-dark.png) | 1200 × 785 | 1.5× | Switch to dark mode. Select **Paths** and **Indeterminate**. Expand **Studio profile** and **Finance records** |
+| [Mobile](assets/report-mobile.png) | 390 × 860 | 2× | Select **AD objects** and **Potential**. Expand **Printing service** |
 | [Comparison](assets/comparison.png) | 1366 × 865 | 1× | Open [the comparison](../examples/comparison.html) with the first decision expanded |
+| [Revalidation](assets/revalidation.png) | 1366 × 858 | 1× | Follow [the regression example](comparison.md#when-a-permission-returns), filter to **Needs review** and **Overdue**, then expand the remaining row |
+| [Global search](assets/search.png) | 1366 × 887 | 1× | On a fictional 10,001-resource comparison, filter to **Studio operations**, **Needs review**, **Overdue** and search for `Studio shared` |
 
-Check that the filtered views show three paths and two AD objects respectively. All three views should still show 9/12 assessed.
+Check that the dark and mobile views show three paths and two AD objects respectively. All three audit views should still show 9/12 assessed.
 
 For large files, open the summary, select a reason and check previous, next and return links with network access disabled. Verify that only the current page prints and that each resource appears on exactly one detail page. For the comparison example, verify 13 resources, three changed findings, two scope differences and eight unchanged findings.
 
