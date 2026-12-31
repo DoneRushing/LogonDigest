@@ -23,6 +23,10 @@ MESSAGES = {
         "Duplicate object records excluded from coverage: {count}.",
         "Enregistrements d’objets en double exclus du calcul de couverture : {count}.",
     ),
+    "ambiguous": (
+        "{count} records excluded because their identities conflict. Coverage refers to the remaining observations only.",
+        "{count} enregistrements exclus pour identité ambiguë. La couverture porte uniquement sur les autres observations.",
+    ),
     "coverage": ("Coverage", "Couverture"),
     "assessed": ("assessed", "évalués"),
     "path": ("Path", "Chemin"),

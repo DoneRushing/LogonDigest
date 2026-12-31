@@ -99,7 +99,11 @@ def _parse(data: dict[str, Any]) -> Report:
     v2 = data.get("format") == V2
     if (
         data.get("format") not in (V1, V2)
-        or set(data) != (V2_FIELDS if v2 else COMMON)
+        or (
+            set(data) not in (V2_FIELDS, V2_FIELDS | {"ambiguous_records"})
+            if v2
+            else set(data) != COMMON
+        )
         or not isinstance(data["synthetic"], bool)
         or not isinstance(data["items"], list)
     ):
@@ -107,6 +111,7 @@ def _parse(data: dict[str, Any]) -> Report:
     space = None
     state = Collection.UNKNOWN
     duplicates = 0
+    ambiguous = 0
     if v2:
         space = identifier(data["identity_space"], "identity_space")
         if data["collection"] not in ("complete", "partial"):
@@ -115,6 +120,9 @@ def _parse(data: dict[str, Any]) -> Report:
         duplicates = data["duplicates"]
         if type(duplicates) is not int or duplicates < 0:
             raise InvalidReport("Invalid duplicate count.")
+        ambiguous = data.get("ambiguous_records", 0)
+        if type(ambiguous) is not int or ambiguous < 0:
+            raise InvalidReport("Invalid ambiguous record count.")
     rows = []
     labels: set[tuple[Subject, str]] = set()
     seen: set[str] = set()
@@ -129,7 +137,7 @@ def _parse(data: dict[str, Any]) -> Report:
                 raise InvalidReport(f"Duplicate resource ID at items[{index}].id.")
             seen.add(item.resource_id)
         rows.append(item)
-    return Report(tuple(rows), data["synthetic"], space, state, duplicates)
+    return Report(tuple(rows), data["synthetic"], space, state, duplicates, ambiguous)
 
 
 def load_report(path: Path) -> Report:

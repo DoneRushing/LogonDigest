@@ -87,6 +87,7 @@ class Report:
     identity_space: str | None = None
     collection: Collection = Collection.UNKNOWN
     duplicates: int = 0
+    ambiguous_records: int = 0
 
     def as_dict(self) -> dict[str, object]:
         data: dict[str, object] = {
@@ -101,4 +102,6 @@ class Report:
                 collection=self.collection.value,
                 duplicates=self.duplicates,
             )
+            if self.ambiguous_records:
+                data["ambiguous_records"] = self.ambiguous_records
         return data

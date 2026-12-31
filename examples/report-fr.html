@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-McuoEc9acPBRVnOeqqaLD8nwwxPkG5f5fohjmQhaAuE='; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LogonDigest · Revue des accès</title>
 <style>* {box-sizing:border-box}
@@ -20,7 +20,7 @@
   --mint:#68e0bc;
 }
 body,h1,h2,p,dl,dd {margin:0}
-.symbols,input {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0}
+.symbols,input[type="radio"],input[type="checkbox"] {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0}
 .icon {width:1.22em; height:1.22em; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round; fill:none; flex:none}
 .report {
   --bg:#f6f8fb;
@@ -378,6 +378,94 @@ footer p {padding-top:1rem; border-top:1px solid var(--line); color:var(--muted)
 }
 
 .collection-note {padding:.8rem 1rem; margin-bottom:1rem; background:var(--paper); border-inline-start:3px solid var(--amber); color:var(--body); font-size:.92rem}
+/* Native links and text remain usable when the optional controls are disabled. */
+[hidden] {display:none!important}
+:where(.tools, .jump, #more) input {
+  position:static; clip-path:none; width:100%; height:2.35rem; padding:.45rem .68rem;
+  font:inherit; font-size:.875rem; border:1px solid var(--line); color:var(--ink);
+  background:var(--paper); border-radius:.45rem; min-width:0; color-scheme:light
+}
+#dark:checked~.report :where(.tools,.jump,#more) input {color-scheme:dark}
+.tools select {appearance:auto; height:2.35rem; width:100%; padding:0 .5rem; min-width:0; font-weight:400}
+.tools :is(input, select),.jump input,#more input {border-color:var(--muted)}
+.tools input::placeholder {color:var(--muted); opacity:1}
+button {border:1px solid var(--line); padding:.48rem .82rem; border-radius:.42rem; background:var(--paper);
+ color:var(--body); font:550 .84rem/1.35 system-ui,sans-serif; cursor:pointer}
+button:hover {color:var(--accent); background:var(--wash); border-color:currentColor}
+button:focus-visible,.tools input:focus-visible,.jump input:focus-visible,#more input:focus-visible {
+ outline:3px solid var(--focus); outline-offset:3px}
+.tools,.jump,.page-tools,.all-pages,.copy-id {display:flex; align-items:center; flex-wrap:wrap; gap:.68rem}
+.tools {align-items:end; margin:0 0 1.25rem; scroll-margin-top:1rem}
+.tools label {display:grid; gap:.32rem; font-size:.78rem; font-weight:540; color:var(--body); min-width:0; flex:1 1 7.6rem}
+.tools .query {flex:1.55 1 12rem}
+.tools button {min-height:2.35rem}
+.tools output {align-self:end; margin-left:auto; font:500 .84rem/2.35rem var(--mono); color:var(--muted)}
+.page-tools {gap:.8rem 1.3rem; padding:.25rem 0 .95rem}
+@media screen {
+ .print-scope {display:none}
+ .page-tools .search-link {border-radius:.45rem; padding:.6rem .85rem;
+    color:var(--paper); background:var(--accent); text-decoration:none}
+ .page-tools .search-link:hover {text-decoration:underline}
+ #hits a {display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+ #hits span:only-child {grid-column:1/-1}
+ #hits span+span {text-align:right}
+}
+.print-scope {font-size:.875rem; margin-bottom:1rem}
+.page-tools a,.return-home {color:var(--accent); text-decoration:underline; text-underline-offset:.23rem}
+.jump {font-size:.84rem; margin-left:auto; color:var(--body)}
+.jump input,#more input {width:5.2rem; height:2rem}
+.jump button {padding:.37rem .72rem}
+.export-ref {font:normal .75rem/1.45 var(--mono); color:var(--muted); overflow-wrap:anywhere; margin-top:.8rem}
+.copy-id {gap:.38rem .65rem; max-width:100%; min-width:0}
+.copy-id code,#hits code {font:400 .78rem/1.4 var(--mono); overflow-wrap:anywhere; user-select:all; color:var(--body)}
+.copy-id button {padding:.18rem .45rem; font-size:.765rem; color:var(--accent)}
+.action .copy-id {display:flex; margin-top:.45rem}
+.record div:first-child dd {user-select:text}
+.change .decision {display:grid; gap:.28rem}
+.attention,.change .attention,.change .attention small {color:var(--amber)}
+.decision small {font-weight:600; color:inherit}
+.timeline {display:flex; gap:.3rem 1.5rem; flex-wrap:wrap; font-size:.84rem; line-height:1.7; margin:.45rem 0 1rem; color:var(--muted)}
+#hits {border-radius:.68rem; border:1px solid var(--line); overflow:hidden; background:var(--paper)}
+#hits a {padding:.95rem 1rem; justify-content:space-between; gap:.6rem 1.125rem; flex-wrap:wrap; overflow-wrap:anywhere}
+#hits a+a {border-top:1px solid var(--rule)}
+#hits a:hover {background:var(--wash); text-decoration:none}
+#hits a:focus-visible {outline-offset:-3px}
+#hits strong,#hits small {display:block}
+#hits strong {font-weight:620; font-size:.93rem; color:var(--ink)}
+#hits small {font-weight:400; font-size:.8rem; color:var(--muted); margin-top:.16rem}
+#hits code {display:block; user-select:text; margin-top:.3rem; color:var(--muted)}
+#more [aria-current] {color:var(--accent); background:var(--wash); border-color:currentColor}
+#pages {margin:2.4rem 0 0; scroll-margin-top:1rem}
+#pages h3 {font-size:.9rem; font-weight:590; margin:1.2rem 0 .58rem}
+.all-pages {gap:.42rem}
+.all-pages a {border:1px solid var(--line); background:var(--paper); justify-content:center;
+ border-radius:.38rem; min-width:2.45rem; height:2.4rem; padding:0 .45rem; font-size:.86rem}
+@media screen {
+ .filtered-out {display:none!important}
+ details:target {box-shadow:inset 3px 0 var(--accent)}
+}
+@media screen and (max-width:48rem) {
+ .tools .query {flex-basis:100%}
+ .tools label {flex:1 1 30%}
+ .tools output {font-size:.79rem}
+ .tools select {padding:0 .2rem; font-size:.81rem}
+ .jump {margin:0; gap:.45rem}
+ .jump input {width:4.5rem}
+ .page-tools {gap:.65rem 1rem; justify-content:space-between}
+ #hits a {grid-template-columns:minmax(0,1fr)}
+ #hits span+span {text-align:left}
+}
+@media screen and (max-width:32rem) {
+ .tools label {flex-basis:45%}
+ .tools .query {flex-basis:100%}
+ .tools button {flex:1}
+ .tools output {flex-basis:100%; line-height:1.3}
+}
+@media print {
+ .tools,.page-tools,#pages,#more,button,.copy-id button {display:none!important}
+ .folio #hits a {display:flex; break-inside:avoid}
+ .timeline {font-size:.85rem}
+}
 </style>
 </head>
 <body>
@@ -473,7 +561,7 @@ LogonDigest</div>
     <span class="ratio">6/6</span>
   </div>
         </section>
-        <div class="version">LogonDigest <span>v0.2.0</span></div>
+        <div class="version">LogonDigest <span>v0.2.1</span></div>
       </div>
     </aside>
     <article>
@@ -492,12 +580,16 @@ LogonDigest</div>
           <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
         </label>
       </div>
+      <div class="tools" id="tools" hidden>
+<label class="query">Rechercher<input type="search" id="query" placeholder="Ressource ou identifiant" autocomplete="off" spellcheck="false"></label>
+<button type="button" id="clear">Effacer</button>
+<output id="matches" aria-live="polite"></output></div>
       <section id="results" class="ledger" aria-label="Constats" style="--digits:2">
         <div class="grid columns" aria-hidden="true">
           <span>#</span><span>Ressource</span><span>Type</span>
           <span>Constat</span><span>Confiance</span>
         </div>
-        <details class="potential path" open>
+        <details class="potential path" id="row-00000000000000000000000000000001" data-row="00000000000000000000000000000001" open>
     <summary class="grid">
       <span class="index">01</span>
       <strong dir="auto">Dossier partagé du studio</strong>
@@ -506,8 +598,8 @@ LogonDigest</div>
       <span class="status"><svg class="icon potential-icon" aria-hidden="true"><use href="#icon-potential"/></svg>Potentiel</span>
       <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Demander au responsable de confirmer les droits effectifs et le besoin métier.</div>
-  </details><details class="indeterminate path">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Demander au responsable de confirmer les droits effectifs et le besoin métier.<span class="copy-id"><code dir="ltr">00000000000000000000000000000001</code><button type="button" class="copy" hidden>Copier l’identifiant</button></span></div>
+  </details><details class="indeterminate path" id="row-00000000000000000000000000000002" data-row="00000000000000000000000000000002">
     <summary class="grid">
       <span class="index">02</span>
       <strong dir="auto">Profil du studio</strong>
@@ -516,8 +608,8 @@ LogonDigest</div>
       <span class="status"><svg class="icon indeterminate-icon" aria-hidden="true"><use href="#icon-indeterminate"/></svg>Indéterminé</span>
       <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Demander au responsable une copie lisible de l’ACL.</div>
-  </details><details class="confirmed path">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Demander au responsable une copie lisible de l’ACL.<span class="copy-id"><code dir="ltr">00000000000000000000000000000002</code><button type="button" class="copy" hidden>Copier l’identifiant</button></span></div>
+  </details><details class="confirmed path" id="row-00000000000000000000000000000003" data-row="00000000000000000000000000000003">
     <summary class="grid">
       <span class="index">03</span>
       <strong dir="auto">Archives de création</strong>
@@ -526,8 +618,8 @@ LogonDigest</div>
       <span class="status"><svg class="icon confirmed-icon" aria-hidden="true"><use href="#icon-confirmed"/></svg>Confirmé</span>
       <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Limiter cette conclusion à l’ACL examinée. D’autres droits peuvent exister.</div>
-  </details><details class="potential object">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Limiter cette conclusion à l’ACL examinée. D’autres droits peuvent exister.<span class="copy-id"><code dir="ltr">00000000000000000000000000000003</code><button type="button" class="copy" hidden>Copier l’identifiant</button></span></div>
+  </details><details class="potential object" id="row-00000000000000000000000000000004" data-row="00000000000000000000000000000004">
     <summary class="grid">
       <span class="index">04</span>
       <strong dir="auto">Service d’impression</strong>
@@ -536,8 +628,8 @@ LogonDigest</div>
       <span class="status"><svg class="icon potential-icon" aria-hidden="true"><use href="#icon-potential"/></svg>Potentiel</span>
       <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Demander au responsable de confirmer les droits effectifs et le besoin métier.</div>
-  </details><details class="indeterminate path">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Demander au responsable de confirmer les droits effectifs et le besoin métier.<span class="copy-id"><code dir="ltr">00000000000000000000000000000004</code><button type="button" class="copy" hidden>Copier l’identifiant</button></span></div>
+  </details><details class="indeterminate path" id="row-00000000000000000000000000000005" data-row="00000000000000000000000000000005">
     <summary class="grid">
       <span class="index">05</span>
       <strong dir="auto">Dossiers financiers</strong>
@@ -546,8 +638,8 @@ LogonDigest</div>
       <span class="status"><svg class="icon indeterminate-icon" aria-hidden="true"><use href="#icon-indeterminate"/></svg>Indéterminé</span>
       <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Vérifier les restrictions et les groupes avec le responsable.</div>
-  </details><details class="confirmed object">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Vérifier les restrictions et les groupes avec le responsable.<span class="copy-id"><code dir="ltr">00000000000000000000000000000005</code><button type="button" class="copy" hidden>Copier l’identifiant</button></span></div>
+  </details><details class="confirmed object" id="row-00000000000000000000000000000006" data-row="00000000000000000000000000000006">
     <summary class="grid">
       <span class="index">06</span>
       <strong dir="auto">Équipe d’exploitation</strong>
@@ -556,8 +648,8 @@ LogonDigest</div>
       <span class="status"><svg class="icon confirmed-icon" aria-hidden="true"><use href="#icon-confirmed"/></svg>Confirmé</span>
       <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Limiter cette conclusion à l’ACL examinée. D’autres droits peuvent exister.</div>
-  </details><details class="potential object">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Limiter cette conclusion à l’ACL examinée. D’autres droits peuvent exister.<span class="copy-id"><code dir="ltr">00000000000000000000000000000006</code><button type="button" class="copy" hidden>Copier l’identifiant</button></span></div>
+  </details><details class="potential object" id="row-00000000000000000000000000000007" data-row="00000000000000000000000000000007">
     <summary class="grid">
       <span class="index">07</span>
       <strong dir="auto">Équipe de rédaction</strong>
@@ -566,8 +658,8 @@ LogonDigest</div>
       <span class="status"><svg class="icon potential-icon" aria-hidden="true"><use href="#icon-potential"/></svg>Potentiel</span>
       <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Demander au responsable de confirmer les droits effectifs et le besoin métier.</div>
-  </details><details class="confirmed path">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Demander au responsable de confirmer les droits effectifs et le besoin métier.<span class="copy-id"><code dir="ltr">00000000000000000000000000000007</code><button type="button" class="copy" hidden>Copier l’identifiant</button></span></div>
+  </details><details class="confirmed path" id="row-00000000000000000000000000000008" data-row="00000000000000000000000000000008">
     <summary class="grid">
       <span class="index">08</span>
       <strong dir="auto">Profil de production</strong>
@@ -576,8 +668,8 @@ LogonDigest</div>
       <span class="status"><svg class="icon confirmed-icon" aria-hidden="true"><use href="#icon-confirmed"/></svg>Confirmé</span>
       <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Limiter cette conclusion à l’ACL examinée. D’autres droits peuvent exister.</div>
-  </details><details class="indeterminate path">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Limiter cette conclusion à l’ACL examinée. D’autres droits peuvent exister.<span class="copy-id"><code dir="ltr">00000000000000000000000000000008</code><button type="button" class="copy" hidden>Copier l’identifiant</button></span></div>
+  </details><details class="indeterminate path" id="row-00000000000000000000000000000009" data-row="00000000000000000000000000000009">
     <summary class="grid">
       <span class="index">09</span>
       <strong dir="auto">Archives de recherche</strong>
@@ -586,8 +678,8 @@ LogonDigest</div>
       <span class="status"><svg class="icon indeterminate-icon" aria-hidden="true"><use href="#icon-indeterminate"/></svg>Indéterminé</span>
       <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Demander au responsable du poste de vérifier les droits locaux.</div>
-  </details><details class="confirmed object">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Demander au responsable du poste de vérifier les droits locaux.<span class="copy-id"><code dir="ltr">00000000000000000000000000000009</code><button type="button" class="copy" hidden>Copier l’identifiant</button></span></div>
+  </details><details class="confirmed object" id="row-0000000000000000000000000000000a" data-row="0000000000000000000000000000000a">
     <summary class="grid">
       <span class="index">10</span>
       <strong dir="auto">Service d’accueil</strong>
@@ -596,8 +688,8 @@ LogonDigest</div>
       <span class="status"><svg class="icon confirmed-icon" aria-hidden="true"><use href="#icon-confirmed"/></svg>Confirmé</span>
       <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Limiter cette conclusion à l’ACL examinée. D’autres droits peuvent exister.</div>
-  </details><details class="confirmed object">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Limiter cette conclusion à l’ACL examinée. D’autres droits peuvent exister.<span class="copy-id"><code dir="ltr">0000000000000000000000000000000a</code><button type="button" class="copy" hidden>Copier l’identifiant</button></span></div>
+  </details><details class="confirmed object" id="row-0000000000000000000000000000000b" data-row="0000000000000000000000000000000b">
     <summary class="grid">
       <span class="index">11</span>
       <strong dir="auto">Portables du studio</strong>
@@ -606,8 +698,8 @@ LogonDigest</div>
       <span class="status"><svg class="icon confirmed-icon" aria-hidden="true"><use href="#icon-confirmed"/></svg>Confirmé</span>
       <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Limiter cette conclusion à l’ACL examinée. D’autres droits peuvent exister.</div>
-  </details><details class="confirmed object">
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Limiter cette conclusion à l’ACL examinée. D’autres droits peuvent exister.<span class="copy-id"><code dir="ltr">0000000000000000000000000000000b</code><button type="button" class="copy" hidden>Copier l’identifiant</button></span></div>
+  </details><details class="confirmed object" id="row-0000000000000000000000000000000c" data-row="0000000000000000000000000000000c">
     <summary class="grid">
       <span class="index">12</span>
       <strong dir="auto">Groupe Bibliothèque</strong>
@@ -616,7 +708,7 @@ LogonDigest</div>
       <span class="status"><svg class="icon confirmed-icon" aria-hidden="true"><use href="#icon-confirmed"/></svg>Confirmé</span>
       <svg class="icon chevron-icon" aria-hidden="true"><use href="#icon-chevron"/></svg>
     </summary>
-    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Limiter cette conclusion à l’ACL examinée. D’autres droits peuvent exister.</div>
+    <div class="action"><svg class="icon return-icon" aria-hidden="true"><use href="#icon-return"/></svg><b>Vérification conseillée</b> Limiter cette conclusion à l’ACL examinée. D’autres droits peuvent exister.<span class="copy-id"><code dir="ltr">0000000000000000000000000000000c</code><button type="button" class="copy" hidden>Copier l’identifiant</button></span></div>
   </details>
         <p class="empty" role="status">Aucun constat pour cette sélection.</p>
       </section>
@@ -629,4 +721,215 @@ LogonDigest</div>
   </div>
 </div>
 </main>
+<script>// Progressive offline controls. All input is inert text, including the search index.
+(() => {
+  "use strict";
+  const one = selector => document.querySelector(selector);
+  const fr = document.documentElement.lang === "fr";
+  const label = (en, french) => fr ? french : en;
+  const create = (tag, text) => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    return node;
+  };
+  const normalize = text => text.normalize("NFC").trim().toLowerCase();
+  const exportId = document.body.dataset.export;
+  const jump = one(".jump");
+  if (jump) {
+    const input = one("#page-number");
+    const go = () => {
+      if (!input.reportValidity()) return;
+      const number = Number(jump.dataset.start) + input.valueAsNumber - 1;
+      location.assign("page-" + String(number).padStart(5, "0") + "-" + exportId + ".html");
+    };
+    jump.hidden = false;
+    jump.querySelector("button").addEventListener("click", go);
+    input.addEventListener("keydown", event => { if (event.key === "Enter") go(); });
+  }
+
+  function reveal() {
+    const row = document.getElementById(location.hash.slice(1));
+    if (row && row.matches("details[data-row]")) {
+      row.open = true;
+      row.scrollIntoView({block: "center"});
+    }
+  }
+  window.addEventListener("hashchange", reveal);
+  reveal();
+
+  document.querySelectorAll("button.copy").forEach(button => { button.hidden = false; });
+  document.addEventListener("click", async event => {
+    const button = event.target.closest("button.copy");
+    if (!button) return;
+    const code = button.previousElementSibling;
+    const original = label("Copy ID", "Copier l’identifiant");
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      button.textContent = label("Copied", "Copié");
+    } catch {
+      const selection = window.getSelection();
+      selection.selectAllChildren(code);
+      button.textContent = label("Selected · Ctrl/Cmd+C", "Sélectionné · Ctrl/Cmd+C");
+    }
+    setTimeout(() => { button.textContent = original; }, 2500);
+  });
+
+  const tools = one("#tools");
+  if (!tools) return;
+  const catalog = one("#catalog");
+  const owner = one("#owner");
+  const status = one("#status");
+  const due = one("#due");
+  const query = one("#query");
+  const type = one(".type-filter select");
+  const matches = one("#matches");
+  const hits = one("#hits");
+  const more = one("#more");
+  const unassigned = label("Unassigned", "Sans responsable");
+  const pageSize = 50;
+  // [ID, label, evidence, relative file, owner, status, deadline bucket, date]
+  function readCatalog(template) {
+    const index = JSON.parse(template.content.textContent);
+    template.remove();
+    for (const row of index.rows) {
+      row[2] = index.evidence[row[2]];
+      row[3] = index.files[row[3]];
+      if (row.length === 5) {
+        const review = index.reviews[row.pop()];
+        row.push(...review);
+      }
+    }
+    return index.rows;
+  }
+  const rows = catalog ? readCatalog(catalog) :
+    Array.from(document.querySelectorAll("details[data-row]"), el => {
+      const data = el.dataset;
+      return [data.row, el.querySelector("strong").textContent,
+        el.querySelector("summary").textContent, el,
+        data.owner, data.status, data.due, data.date];
+    });
+  const names = select => select ? new Map(Array.from(select.options, o => [o.value, o.textContent])) : new Map();
+  const statuses = names(status);
+  const deadlines = names(due);
+  if (owner) {
+    const owners = new Set(rows.map(row => row[4] || ""));
+    if (owners.size <= 500) {
+      for (const name of Array.from(owners).sort()) {
+        owner.add(new Option(name || unassigned, "o:" + name));
+      }
+    } else {
+      const field = document.createElement("input");
+      field.type = "search";
+      field.id = "owner";
+      field.placeholder = label("Owner name", "Nom du responsable");
+      field.autocomplete = "off";
+      owner.replaceWith(field);
+    }
+  }
+  const ownerField = one("#owner");
+  const searchable = rows.map(r => normalize([r[0], r[1], r[2], r[4], statuses.get(r[5]), deadlines.get(r[6]), r[7]].join(" ")));
+  const menu = new Map(Array.from(document.querySelectorAll(".menu a"), a => [a.hash, a]));
+  let filtered = [];
+  function showPage(number) {
+    const first = number * pageSize;
+    const pages = Math.ceil(filtered.length / pageSize);
+    const fragment = document.createDocumentFragment();
+    for (const [id, name, evidence, file, reviewer, state, deadline, date] of filtered.slice(first, first + pageSize)) {
+      const link = create("a", "");
+      // Only generated local filenames from this export can be destinations.
+      if (!/^page-[0-9]+-[a-f0-9]{32}\.html$/.test(file) || !file.endsWith("-" + exportId + ".html")) continue;
+      link.href = file + "#row-" + encodeURIComponent(id);
+      const summary = create("span", "");
+      summary.append(create("strong", name), create("small", evidence), create("code", id));
+      link.append(summary);
+      if (state) {
+        const notes = [reviewer || unassigned, statuses.get(state), deadlines.get(deadline), date].filter(Boolean);
+        link.append(create("span", notes.join(" · ")));
+        if (deadline === "overdue" || state === "needs_review") link.className = "attention";
+      }
+      fragment.append(link);
+    }
+    hits.replaceChildren(fragment);
+    hits.hidden = !filtered.length;
+    more.hidden = pages < 2;
+    more.replaceChildren();
+    function move(n) {
+      showPage(n);
+      tools.scrollIntoView({block: "start"});
+    }
+    for (const n of Array.from(new Set([0, number-2, number-1, number, number+1, number+2, pages-1])).sort((a,b) => a-b)) {
+      if (n < 0 || n >= pages) continue;
+      const button = create("button", String(n + 1));
+      if (n === number) button.setAttribute("aria-current", "page");
+      button.addEventListener("click", () => move(n));
+      more.append(button);
+    }
+    if (pages > 1) {
+      const target = document.createElement("input");
+      Object.assign(target, {type:"number", min:"1", max:String(pages), value:String(number + 1), required:true});
+      target.setAttribute("aria-label", label("Results page", "Page de résultats"));
+      const go = create("button", label("Go", "Aller"));
+      const open = () => { if (target.reportValidity()) move(target.valueAsNumber - 1); };
+      target.addEventListener("keydown", e => { if (e.key === "Enter") open(); });
+      go.addEventListener("click", open);
+      more.append(target, go);
+    }
+  }
+
+  function filter() {
+    const text = normalize(query.value);
+    const selected = ownerField ? ownerField.value : "";
+    const state = status ? status.value : "";
+    const when = due ? due.value : "";
+    const category = one('input[name="filter"]:checked')?.id || "all";
+    const scope = type ? type.value : "both";
+    filtered = [];
+    rows.forEach((row, i) => {
+      const person = row[4] || "";
+      const byOwner = !selected || (ownerField.tagName === "SELECT" ?
+        "o:" + person === selected : normalize(person || unassigned).includes(normalize(selected)));
+      const match = byOwner && (!state || state === row[5]) && (!when || when === row[6]) &&
+        (!text || searchable[i].includes(text));
+      if (!catalog) {
+        const el = row[3];
+        el.classList.toggle("filtered-out", !match);
+        if (category !== "all" && !el.classList.contains(category)) return;
+        if (scope !== "both" && !el.classList.contains(scope)) return;
+      }
+      if (match) filtered.push(row);
+    });
+    if (catalog) {
+      showPage(0);
+    } else {
+      document.querySelectorAll("section.changes").forEach(section => {
+        const count = section.querySelectorAll("details:not(.filtered-out)").length;
+        section.classList.toggle("filtered-out", !count);
+        section.querySelector("h2 span").textContent = count;
+        const link = menu.get("#" + section.id);
+        link.hidden = !count;
+        link.querySelector("span").textContent = count;
+      });
+    }
+    matches.textContent = filtered.length ? filtered.length + " / " + rows.length :
+      label("No matches", "Aucun résultat");
+  }
+  let wait;
+  tools.addEventListener("input", () => {
+    clearTimeout(wait);
+    wait = setTimeout(filter, 90);
+  });
+  document.addEventListener("change", event => {
+    if (event.target.matches("select, input[type=radio]")) filter();
+  });
+  one("#clear").addEventListener("click", () => {
+    tools.querySelectorAll("input, select").forEach(field => { field.value = ""; });
+    if (type) type.value = "both";
+    if (one("#all")) one("#all").checked = true;
+    filter();
+    query.focus();
+  });
+  tools.hidden = false;
+  filter();
+})();
+</script>
 </body></html>

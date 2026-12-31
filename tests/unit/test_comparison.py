@@ -77,7 +77,7 @@ def test_reject_incomparable_audits(other):
 
 
 @pytest.mark.parametrize("lang", ["en", "fr"])
-def test_offline_roundtrip_and_examples(lang, tmp_path, capsys):
+def test_offline_roundtrip_and_examples(lang, tmp_path, capsys, assert_offline):
     earlier, later, html, data = [
         str(tmp_path / name) for name in ("before", "after", "out.html", "delta.json")
     ]
@@ -93,7 +93,7 @@ def test_offline_roundtrip_and_examples(lang, tmp_path, capsys):
     assert ("Aucun changement: 8" if lang == "fr" else "Unchanged: 8") in capsys.readouterr().out
     assert body.count('<details class="change"') == 13
     assert 'href="#scope_to_review"' in body
-    assert "<script" not in body and "src=" not in body
+    assert_offline(body)
     assert "default-src 'none'" in body
     exported = json.loads(Path(data).read_text(encoding="utf-8"))
     assert exported["format"] == "logondigest.comparison/1" and exported["synthetic"]
@@ -122,14 +122,15 @@ def test_no_output_on_legacy_partial_or_collisions(tmp_path):
     assert not out.exists()
 
 
-def test_empty_and_untrusted_labels(tmp_path):
+def test_empty_and_untrusted_labels(tmp_path, assert_offline):
     empty = replace(demo(), items=())
     write_comparison(tmp_path / "empty", compare(empty, empty))
     assert "no observations" in (tmp_path / "empty").read_text()
     row = replace(demo().items[0], label="</strong><script>1</script>")
     write_comparison(tmp_path / "out", compare(empty, replace(demo(), items=(row,))))
     html = (tmp_path / "out").read_text()
-    assert "<script" not in html and "&lt;script&gt;" in html
+    assert_offline(html)
+    assert "&lt;script&gt;" in html
 
 
 def test_paginate_by_unique_union_size(tmp_path):
@@ -152,7 +153,10 @@ def test_paginate_by_unique_union_size(tmp_path):
     assert main(args) == 0
     summary = out.read_text()
     assert "10001" in summary and "change-link" in summary and "<details" not in summary
-    pages = list((tmp_path / "over.html.pages").iterdir())
+    folder = tmp_path / "over.html.pages"
+    pages = list(folder.glob("page-*.html"))
+    assert len(list(folder.glob("search-*.html"))) == 1
+    assert len(list(folder.glob("overview-*.html"))) == 1
     assert len(pages) == 41
     assert sum(page.read_text().count('<details class="change"') for page in pages) == 10001
     assert all("Vue d’ensemble" in page.read_text() for page in pages)

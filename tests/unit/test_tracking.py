@@ -78,7 +78,7 @@ def test_tracking_cli_preserves_history_and_never_resolves_by_itself(tmp_path, c
     assert load_tracking(fifth).items[UID].next_review == ""
 
 
-def test_display_escapes_manual_text(tmp_path, register, capsys):
+def test_display_escapes_manual_text(tmp_path, register, capsys, assert_offline):
     record = tmp_path / "prior"
     register.items[UID] = Decision(
         Subject.PATH, "<script>team</script>", Status.REVIEW, "<img src=x>", "2028-02-29"
@@ -105,7 +105,8 @@ def test_display_escapes_manual_text(tmp_path, register, capsys):
     )
     text = page.read_text(encoding="utf-8")
     assert "&lt;script&gt;" in text and "&lt;img" in text
-    assert "<img" not in text and "<script" not in text
+    assert "<img" not in text
+    assert_offline(text)
     assert "Responsable" in text and "En cours" in text
     assert "team" not in capsys.readouterr().out
 

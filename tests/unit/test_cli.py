@@ -29,7 +29,7 @@ def test_demo_roundtrip_and_committed_data(tmp_path, capsys):
     body = french.read_text(encoding="utf-8")
     assert "75,0 %" in body and "Revue des accès" in body
     assert body.count("<details ") == 12
-    assert body.count('type="radio"') == 4
+    assert body.count('<input type="radio"') == 4
     assert main(["demo", "--html", str(english)]) == 1
     assert main(["report", str(tmp_path / "absent")]) == 1
 
@@ -44,10 +44,10 @@ def test_empty_review_and_all_reasons():
             assert 'class="action"' in text
 
 
-def test_report_escapes_all_labels():
+def test_report_escapes_all_labels(assert_offline):
     label = '</summary><script>alert("test")</script>'
     html = render(Report((Observation(label, Subject.PATH, Reason.MISSING),)))
-    assert "<script" not in html.lower()
+    assert_offline(html)
     assert "&lt;script&gt;" in html
     assert "default-src 'none'" in html and "form-action 'none'" in html
     assert "src=" not in html

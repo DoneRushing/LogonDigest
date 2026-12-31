@@ -4,9 +4,11 @@ import json
 from collections import Counter
 from dataclasses import dataclass
 from enum import Enum
+from functools import cached_property
 
 from ..exceptions import InvalidReport
 from ..models import Collection, Observation, Permission, Reason, Report, Subject
+from . import percentage
 
 
 class Kind(str, Enum):
@@ -43,6 +45,44 @@ class Comparison:
     identity_space: str
     synthetic: bool
     items: tuple[Change, ...]
+    ambiguous_before: int = 0
+    ambiguous_after: int = 0
+
+    @cached_property
+    def common(self) -> int:
+        return sum(item.before is not None and item.after is not None for item in self.items)
+
+    @property
+    def overlap(self) -> str:
+        return percentage(self.common, len(self.items))
+
+    def scope_summary(self, fr: bool) -> list[str]:
+        counts = self.counts
+        before = len(self.items) - counts[Kind.NEW]
+        after = len(self.items) - counts[Kind.SCOPE]
+        details = f"{self.common}/{len(self.items)}" if self.items else ("N/D" if fr else "N/A")
+        if fr:
+            return [f"Avant · {before}", f"Après · {after}", f"Ressources communes · {details}"]
+        return [f"Before · {before}", f"After · {after}", f"Shared resources · {details}"]
+
+    def scope_note(self, fr: bool) -> str:
+        notes = []
+        if not self.items:
+            notes.append("Aucune ressource à comparer." if fr else "No resources to compare.")
+        elif not self.common:
+            notes.append(
+                "Aucune ressource commune. Vérifiez le périmètre avant de conclure."
+                if fr
+                else "No shared resources. Check the review scope before drawing conclusions."
+            )
+        if self.ambiguous_before or self.ambiguous_after:
+            intro = (
+                "Identités ambiguës exclues (avant / après)"
+                if fr
+                else "Ambiguous records excluded (before / after)"
+            )
+            notes.append(f"{intro} {self.ambiguous_before} / {self.ambiguous_after}.")
+        return " ".join(notes)
 
     @property
     def counts(self) -> Counter[Kind]:
@@ -54,6 +94,15 @@ class Comparison:
             "format": "logondigest.comparison/1",
             "identity_space": self.identity_space,
             "synthetic": self.synthetic,
+            "overlap": {
+                "before": len(self.items) - counts[Kind.NEW],
+                "after": len(self.items) - counts[Kind.SCOPE],
+                "shared": self.common,
+                "union": len(self.items),
+                "ratio": self.common / len(self.items) if self.items else None,
+                "no_shared_resources": self.common == 0,
+            },
+            "ambiguous_records": {"before": self.ambiguous_before, "after": self.ambiguous_after},
             "counts": {kind.value: counts[kind] for kind in Kind},
             "items": [item.as_dict() for item in self.items],
         }
@@ -107,4 +156,10 @@ def compare(before: Report, after: Report) -> Comparison:
                 _classify(previous, current),
             )
         )
-    return Comparison(before.identity_space, before.synthetic, tuple(items))
+    return Comparison(
+        before.identity_space,
+        before.synthetic,
+        tuple(items),
+        before.ambiguous_records,
+        after.ambiguous_records,
+    )

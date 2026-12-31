@@ -23,6 +23,7 @@
         "identity_space": {"$ref": "#/$defs/id"},
         "collection": {"enum": ["complete", "partial"]},
         "duplicates": {"type": "integer", "minimum": 0},
+        "ambiguous_records": {"type": "integer", "minimum": 0, "description": "Object records excluded because their identities could not be reconciled."},
         "items": {"type": "array", "items": {"$ref": "#/$defs/observation"}}
       }
     }

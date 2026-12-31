@@ -165,6 +165,8 @@ def run(args):
         text = json.dumps(payload, indent=2)
         write_text(out, text)
     counts = summarize(report)
+    if report.ambiguous_records:
+        print(f"Warning: {report.ambiguous_records} records excluded due to ambiguous identities.")
     print(
         f"ACL reviews: {counts.confirmed} confirmed, {counts.potential} potential, "
         f"{counts.indeterminate} indeterminate."

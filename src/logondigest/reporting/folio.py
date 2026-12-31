@@ -1,10 +1,11 @@
-"""Common navigation for large reviews and comparisons, with no executable content."""
+"""Common offline navigation for large reviews and comparisons."""
 
 from functools import lru_cache
 from html import escape
 from importlib.resources import files
 
 from .. import __version__
+from . import controls
 from .html import _icon
 from .labels import MESSAGES
 from .pages import Navigation
@@ -71,10 +72,11 @@ def document(
     fr = lang == "fr"
     t = {k: v[int(fr)] for k, v in MESSAGES.items()}
     style, mark, icons = _assets(comparison)
+    extra_style, policy, script = controls.assets()
     total = sum(group.count for group in nav.groups)
     home = "Vue d’ensemble" if fr else "Overview"
     links = []
-    active = ' aria-current="page"' if nav.active is None else ""
+    active = ' aria-current="page"' if nav.active is None and not nav.search else ""
     links.append(f'<a href="{nav.home}"{active}>{home}<span>{total}</span></a>')
     for group in nav.groups:
         active = ' aria-current="page"' if nav.active == group else ""
@@ -83,8 +85,31 @@ def document(
         )
     page_title = title
     print_scope = ""
+    reference = ""
+    navigation = ""
     if nav.entry:
-        if nav.active:
+        reference = f'<p class="export-ref">Export · {nav.export_id}</p>'
+        if not nav.search:
+            navigation = controls.search_links(nav, fr)
+            if not nav.active:
+                guide += (
+                    " Pour transférer le rapport, copiez le ZIP et extrayez-le en entier."
+                    if fr
+                    else " To move this report, copy the ZIP and extract it in full."
+                )
+        if nav.search:
+            page_title = "Recherche globale" if fr else "Search all resources"
+            subtitle = (
+                "La recherche couvre toutes les pages. Sélectionnez une ligne pour ouvrir le détail."
+                if fr
+                else "Search across every page. Select a result to open the corresponding row."
+            )
+            print_scope = (
+                "L’impression se limite à cette page de résultats."
+                if fr
+                else "Only this page of search results is printed."
+            )
+        elif nav.active:
             page_title = f"{nav.active.label} · {nav.number}/{nav.active.pages}"
             print_scope = (
                 "L’impression comprend cette page de détail uniquement."
@@ -93,20 +118,21 @@ def document(
             )
         else:
             print_scope = (
-                "L’impression comprend la synthèse uniquement. Gardez le dossier .pages avec ce fichier."
+                "L’impression comprend la synthèse uniquement."
                 if fr
-                else "Printing includes the summary only. Keep the .pages folder alongside this file."
+                else "Printing includes the summary only."
             )
-    notice_text = " ".join(x for x in (notice, print_scope) if x)
-    notice_html = f'<p class="collection-note">{escape(notice_text)}</p>' if notice_text else ""
+    notice_html = f'<p class="collection-note">{escape(notice)}</p>' if notice else ""
+    if print_scope:
+        notice_html += f'<p class="print-scope">{escape(print_scope)}</p>'
     return f"""<!doctype html>
 <html lang="{lang}"><head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="{policy}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>LogonDigest · {escape(page_title)}</title><style>{style}</style></head>
-<body class="folio"><main id="top">
+<title>LogonDigest · {escape(page_title)}</title><style>{style}{extra_style}</style></head>
+<body class="folio" data-export="{nav.export_id}"><main id="top">
 {icons}
 <input type="checkbox" role="switch" id="dark" aria-label="{t["theme"]}" aria-controls="report">
 <div class="report" id="report">
@@ -125,8 +151,8 @@ def document(
 <article>
 <h1>{escape(page_title)}</h1>
 <p class="subtitle">{escape(subtitle)}</p>
-{metrics}{notice_html}{content}{_pager(nav, fr)}
+{metrics}{notice_html}{navigation}{content}{_pager(nav, fr)}
 <footer id="guide"><div class="guide-head"><h2>{t["guide"]}</h2><a href="#top">{t["back"]}{_icon("up")}</a></div>
-<p>{escape(guide)}</p></footer>
-</article></div></div></main></body></html>
+<p>{escape(guide)}</p>{reference}</footer>
+</article></div></div></main>{script}</body></html>
 """

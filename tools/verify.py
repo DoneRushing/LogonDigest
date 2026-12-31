@@ -43,7 +43,7 @@ def verify_wheel(work: Path) -> None:
     )
     run(cli, "demo", "--lang", "fr", "--html", "report-fr.html", cwd=work)
     run(cli, "report", "audit.json", "--html", "reloaded.html", cwd=work)
-    pair = [cli, "compare", "audit.json", "audit-after.json"]
+    pair = [cli, "compare", "audit.json", "audit-after.json", "--as-of", "2026-12-31"]
     run(*pair, "--save-tracking", "blank.json", cwd=work)
     run(
         cli,
@@ -89,9 +89,9 @@ def main() -> None:
         tool("ruff", "check", ".")
         tool("ruff", "format", "--check", ".")
         tool("mypy")
-        tool("pytest", "-q", "--cov", "--cov-report=term:skip-covered", "--cov-fail-under=90")
-        for target, minimum in (("src/logondigest/*", 95), ("adapters/legacy.py", 90)):
-            tool("coverage", "report", f"--include={target}", f"--fail-under={minimum}")
+        tool("pytest", "-q", "--cov", "--cov-report=term:skip-covered", "--cov-fail-under=100")
+        for target in ("src/logondigest/*", "adapters/legacy.py"):
+            tool("coverage", "report", f"--include={target}", "--fail-under=100")
         verify_wheel(work)
     print("All local checks passed. The installed wheel reproduced every example.")
 

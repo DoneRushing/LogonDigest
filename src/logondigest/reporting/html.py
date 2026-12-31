@@ -1,4 +1,4 @@
-"""Offline HTML with native disclosure controls and script-free filters."""
+"""Offline HTML with native disclosure controls and optional local search."""
 
 from html import escape
 from importlib.resources import files
@@ -6,6 +6,7 @@ from importlib.resources import files
 from .. import __version__
 from ..comparison import Counts, summarize
 from ..models import Collection, Confidence, Observation, Report, Subject
+from . import controls
 from .labels import GUIDANCE, MESSAGES
 
 # Keep the three verdicts in the same order in the filters and reading guide.
@@ -17,11 +18,21 @@ def _icon(name: str) -> str:
     return f'<svg class="icon {name}-icon" aria-hidden="true"><use href="#icon-{name}"/></svg>'
 
 
+def row_id(item: Observation, number: int) -> str:
+    """Only legacy rows need a reference local to this report."""
+    return item.resource_id or f"legacy-{number:05d}"
+
+
 def _row(item: Observation, number: int, locale: int, *, expanded: bool) -> str:
     evidence, action = GUIDANCE[item.reason][locale]
     confidence = item.confidence.value
     scope = item.scope.value
-    return f"""<details class="{confidence} {scope}"{" open" if expanded else ""}>
+    uid = row_id(item, number)
+    reference = controls.copy_id(uid, bool(locale))
+    if not item.resource_id:
+        note = "Référence locale à ce rapport" if locale else "Local reference for this report only"
+        reference += f"<small>{note}</small>"
+    return f"""<details class="{confidence} {scope}" id="row-{escape(uid)}" data-row="{escape(uid)}"{" open" if expanded else ""}>
     <summary class="grid">
       <span class="index">{number:02d}</span>
       <strong dir="auto">{escape(item.label)}</strong>
@@ -30,7 +41,7 @@ def _row(item: Observation, number: int, locale: int, *, expanded: bool) -> str:
       <span class="status">{_icon(confidence)}{MESSAGES[confidence][locale]}</span>
       {_icon("chevron")}
     </summary>
-    <div class="action">{_icon("return")}<b>{MESSAGES["next"][locale]}</b> {action}</div>
+    <div class="action">{_icon("return")}<b>{MESSAGES["next"][locale]}</b> {action}{reference}</div>
   </details>"""
 
 
@@ -96,6 +107,7 @@ def render(report: Report, lang: str = "en") -> str:
     text = {key: pair[locale] for key, pair in MESSAGES.items()}
     assets = files("logondigest.reporting")
     style = assets.joinpath("report.css").read_text(encoding="utf-8")
+    extra_style, policy, script = controls.assets()
     mark = assets.joinpath("logo.svg").read_text(encoding="utf-8")
     icons = assets.joinpath("icons.svg").read_text(encoding="utf-8")
     counts = summarize(report)
@@ -121,15 +133,17 @@ def render(report: Report, lang: str = "en") -> str:
         notices.append(text[report.collection.value])
     if report.duplicates:
         notices.append(text["duplicates"].format(count=report.duplicates))
+    if report.ambiguous_records:
+        notices.append(text["ambiguous"].format(count=report.ambiguous_records))
     notice = "".join(f'<p class="collection-note">{entry}</p>' for entry in notices)
     return f"""<!doctype html>
 <html lang="{lang}">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="{policy}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LogonDigest · {text["title"]}</title>
-<style>{style}</style>
+<style>{style}{extra_style}</style>
 </head>
 <body>
 <main id="top">
@@ -174,7 +188,8 @@ def render(report: Report, lang: str = "en") -> str:
           {_icon("chevron")}
         </label>
       </div>
-      {notice}<section id="results" class="ledger" aria-label="{text["items"]}" style="--digits:{len(str(counts.total))}">
+      {notice}{controls.filters(lang == "fr", False)}
+      <section id="results" class="ledger" aria-label="{text["items"]}" style="--digits:{len(str(counts.total))}">
         <div class="grid columns" aria-hidden="true">
           <span>#</span><span>{text["subject"]}</span><span>{text["type"]}</span>
           <span>{text["finding"]}</span><span>{text["confidence"]}</span>
@@ -191,5 +206,6 @@ def render(report: Report, lang: str = "en") -> str:
   </div>
 </div>
 </main>
+{script}
 </body></html>
 """

@@ -40,7 +40,14 @@ def test_both_versions_follow_schema(scope, reason, schema, tmp_path):
 
 @pytest.mark.parametrize(
     ("field", "bad"),
-    [("collection", "ok"), ("duplicates", -1), ("duplicates", True), ("identity_space", "wrong")],
+    [
+        ("collection", "ok"),
+        ("duplicates", -1),
+        ("duplicates", True),
+        ("identity_space", "wrong"),
+        ("ambiguous_records", True),
+        ("ambiguous_records", -1),
+    ],
 )
 def test_bad_metadata(tmp_path, schema, field, bad):
     obj = demo().as_dict()

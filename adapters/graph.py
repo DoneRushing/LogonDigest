@@ -64,21 +64,38 @@ def _canonical(value: str) -> str:
 
 
 def _object_records(objs):
-    """Count each subject once. Disagreeing snapshots cannot support an absence claim."""
+    """Keep contradictory identities out of both the numerator and denominator."""
     by_id: dict[tuple[str, str], dict] = {}
     conflicts: set[tuple[str, str]] = set()
+    uncertain: set[tuple[str, str]] = set()
+    by_name: dict[str, tuple[str, str]] = {}
+    contexts: dict[tuple[tuple[str, str], str], str] = {}
+    occurrences: dict[tuple[str, str], int] = {}
     for row in objs:
-        sid = sid_to_str(row.get("sid"))
-        dn = row.get("dn")
+        sid = _canonical(sid_to_str(row.get("sid")))
+        dn = _canonical(row.get("dn") or "")
+        domain = _canonical(row.get("domain") or "")
         if not sid and not dn:
             raise AuditError("Object without a reliable identity. Audit incomplete.")
-        key = ("sid", _canonical(sid)) if sid else ("dn", _canonical(dn))
+        key = ("sid", sid) if sid else ("dn", dn)
+        occurrences[key] = occurrences.get(key, 0) + 1
+        # A name alone is insufficient to join a row to a known SID. Never count
+        # the same name twice when a SID is missing or different in another copy.
+        if dn:
+            previous = by_name.setdefault(dn, key)
+            if previous != key:
+                uncertain.update((previous, key))
+        for field, value in (("domain", domain), ("dn", dn)):
+            if value and contexts.setdefault((key, field), value) != value:
+                uncertain.add(key)
         if key in by_id:
             if _one(by_id[key].get("sd")) != _one(row.get("sd")):
                 conflicts.add(key)
         else:
             by_id[key] = row
-    return by_id, conflicts
+    for key in uncertain:
+        del by_id[key]
+    return by_id, conflicts, sum(occurrences[key] for key in uncertain)
 
 
 def build_payload(
@@ -102,7 +119,7 @@ def build_payload(
     seed = identity_key if identity_key is not None else secrets.token_bytes(32)
     space = pseudonym(seed, "identity-space")
     duplicates = 0
-    by_id, conflicts = _object_records(objs) if objects else ({}, {})
+    by_id, conflicts, ambiguous = _object_records(objs) if objects else ({}, set(), 0)
     path_ids = {}
 
     def record(scope, uid, reason):
@@ -155,7 +172,7 @@ def build_payload(
     # ---- 1. chemins declares sur les objets
     if paths:
         for o in objs:
-            sid = sid_to_str(o.get("sid"))
+            sid = sid_to_str(o.get("sid")).strip()
             if not sid:
                 if o.get("paths"):
                     raise AuditError("Unattributable path reference. Audit incomplete.")
@@ -238,10 +255,10 @@ def build_payload(
         node["properties"].update(observations[-1].annotations())
 
     if objects:
-        duplicates = len(objs) - len(by_id)
+        duplicates = len(objs) - ambiguous - len(by_id)
         for obj_key, o in by_id.items():
             uid = pseudonym(seed, "object", *obj_key)
-            sid = sid_to_str(o.get("sid"))
+            sid = sid_to_str(o.get("sid")).strip()
             if obj_key in conflicts or not sid:
                 record(Subject.OBJECT, uid, Reason.PARTIAL)
                 continue
@@ -315,5 +332,6 @@ def build_payload(
         identity_space=space,
         collection=Collection.COMPLETE,
         duplicates=duplicates,
+        ambiguous_records=ambiguous,
     )
     return {"graph": {"nodes": nodes, "edges": edges}}, report

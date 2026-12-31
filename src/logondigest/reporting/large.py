@@ -1,17 +1,18 @@
 """Choose inline HTML through 10,000 rows, then a summary and private static pages."""
 
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from html import escape
 from pathlib import Path
 
 from ..comparison import summarize
 from ..models import Collection, Observation, Reason, Report, Subject
+from . import controls
 from .files import write_text
 from .folio import document, totals
-from .html import _icon, _row, render
+from .html import _icon, _row, render, row_id
 from .labels import GUIDANCE, MESSAGES
-from .pages import INLINE_LIMIT, Navigation, publish
+from .pages import INLINE_LIMIT, PAGE_SIZE, Navigation, publish
 
 Indexed = tuple[int, Observation]
 
@@ -44,6 +45,8 @@ def write_html(path: Path, report: Report, lang: str = "en") -> None:
         notes.append(t[report.collection.value])
     if report.duplicates:
         notes.append(t["duplicates"].format(count=report.duplicates))
+    if report.ambiguous_records:
+        notes.append(t["ambiguous"].format(count=report.ambiguous_records))
     order = [
         Reason.ALLOW,
         *[r for r in Reason if r not in {Reason.ALLOW, Reason.NO_MATCH}],
@@ -56,8 +59,22 @@ def write_html(path: Path, report: Report, lang: str = "en") -> None:
         f"<span>{x}</span>" for x in ("#", t["subject"], t["type"], t["finding"], t["confidence"])
     )
 
+    def catalog(nav: Navigation) -> Iterator[controls.SearchRow]:
+        for group in nav.groups:
+            for index, (number, item) in enumerate(rows[group.code]):
+                evidence = " · ".join((t[item.scope.value], group.label, t[item.confidence.value]))
+                yield (
+                    row_id(item, number),
+                    item.label,
+                    evidence,
+                    nav.link(group, index // PAGE_SIZE + 1),
+                )
+
     def screen(nav: Navigation, selected: Sequence[Indexed]) -> str:
-        if nav.active:
+        if nav.search:
+            subtitle = ""
+            content = controls.search_index(nav, catalog(nav), fr, False)
+        elif nav.active:
             subtitle = (
                 "Couverture du rapport complet. Résultats filtrés par motif."
                 if fr

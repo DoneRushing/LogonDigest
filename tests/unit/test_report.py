@@ -87,8 +87,8 @@ def test_larger_sample_uses_a_bounded_bar():
     assert body.count("<details ") == 25
 
 
-def test_offline_links_only_target_local_fragments():
+def test_offline_links_only_target_local_fragments(assert_offline):
     body = render(demo("fr"), "fr")
     targets = re.findall(r'href="([^"]+)"', body)
     assert targets and all(t.startswith("#") and f'id="{t[1:]}"' in body for t in targets)
-    assert not re.search(r"<script|<iframe|\bsrc=|@import|url\(", body, re.IGNORECASE)
+    assert_offline(body)

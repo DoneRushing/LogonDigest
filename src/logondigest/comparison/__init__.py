@@ -21,17 +21,22 @@ class Counts:
 
     @property
     def coverage(self) -> str:
-        if not self.total:
-            return "N/A"
-        fraction = self.assessed / self.total
-        rounded = f"{fraction:.1%}"
-        if self.indeterminate and rounded == "100.0%":
-            detailed = f"{fraction:.2%}"
-            return detailed if detailed != "100.00%" else ">99.99%"
-        if self.assessed and rounded == "0.0%":
-            detailed = f"{fraction:.2%}"
-            return detailed if detailed != "0.00%" else "<0.01%"
-        return rounded
+        return percentage(self.assessed, self.total)
+
+
+def percentage(numerator: int, denominator: int) -> str:
+    """Reserve 0% and 100% for exact endpoints, including small intersections."""
+    if not denominator:
+        return "N/A"
+    fraction = numerator / denominator
+    rounded = f"{fraction:.1%}"
+    if numerator < denominator and rounded == "100.0%":
+        detailed = f"{fraction:.2%}"
+        return detailed if detailed != "100.00%" else ">99.99%"
+    if numerator and rounded == "0.0%":
+        detailed = f"{fraction:.2%}"
+        return detailed if detailed != "0.00%" else "<0.01%"
+    return rounded
 
 
 def summarize(report: Report, scope: Subject | None = None) -> Counts:
