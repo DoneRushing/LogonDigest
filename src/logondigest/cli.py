@@ -9,8 +9,9 @@ from . import __version__
 from .comparison import summarize
 from .demo import demo
 from .exceptions import AuditError
+from .models import Collection
 from .reporting.files import check_outputs, write_text
-from .reporting.html import render
+from .reporting.large import write_html
 from .validation import encode_report, load_report
 
 
@@ -27,7 +28,9 @@ def parser() -> argparse.ArgumentParser:
             command.add_argument("input", type=Path, help="Local audit JSON (v1 or v2)")
         else:
             command.add_argument("--json", type=Path, help="Write fictional observations")
-        command.add_argument("--html", type=Path, help="Write a standalone HTML report")
+        command.add_argument(
+            "--html", type=Path, help="Write HTML, with local detail pages above 10,000 rows"
+        )
         command.add_argument(
             "--lang", choices=["en", "fr"], default="en", help="Report and demo language"
         )
@@ -42,7 +45,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "demo" and args.json:
             write_text(args.json, encode_report(report))
         if args.html:
-            write_text(args.html, render(report, args.lang))
+            write_html(args.html, report, args.lang)
     except AuditError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
@@ -54,5 +57,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"{counts.total} observations | {counts.confirmed} confirmed | "
         f"{counts.potential} potential | {counts.indeterminate} indeterminate"
     )
+    if report.collection is not Collection.COMPLETE:
+        print(f"Collection: {report.collection.value}. Coverage applies to supplied rows only.")
+    if report.duplicates:
+        print(f"Excluded duplicate object records: {report.duplicates}")
     print(f"Coverage {counts.assessed}/{counts.total} ({counts.coverage})")
-    return 0
+    return 1 if report.collection is Collection.PARTIAL else 0

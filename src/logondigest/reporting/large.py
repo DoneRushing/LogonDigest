@@ -1,0 +1,100 @@
+"""Choose inline HTML through 10,000 rows, then a summary and private static pages."""
+
+from collections import defaultdict
+from collections.abc import Sequence
+from html import escape
+from pathlib import Path
+
+from ..comparison import summarize
+from ..models import Collection, Observation, Reason, Report, Subject
+from .files import write_text
+from .folio import document, totals
+from .html import _icon, _row, render
+from .labels import GUIDANCE, MESSAGES
+from .pages import INLINE_LIMIT, Navigation, publish
+
+Indexed = tuple[int, Observation]
+
+
+def write_html(path: Path, report: Report, lang: str = "en") -> None:
+    if len(report.items) <= INLINE_LIMIT:
+        write_text(path, render(report, lang))
+        return
+    fr = lang == "fr"
+    locale = int(fr)
+    t = {k: v[locale] for k, v in MESSAGES.items()}
+    rows: dict[str, list[Indexed]] = defaultdict(list)
+    for i, item in enumerate(report.items, 1):
+        rows[item.reason.value].append((i, item))
+    counts = summarize(report)
+    measures = [
+        (t["items"], str(counts.total)),
+        (
+            t["coverage"],
+            counts.coverage.replace(".", ",").replace("%", " %") if fr else counts.coverage,
+        ),
+    ]
+    for scope in Subject:
+        subtotal = summarize(report, scope)
+        ratio = f"{subtotal.assessed}/{subtotal.total}" if subtotal.total else t["unavailable"]
+        measures.append((t[scope.value + "s"], ratio))
+    metrics = totals(measures)
+    notes = []
+    if report.collection is not Collection.COMPLETE:
+        notes.append(t[report.collection.value])
+    if report.duplicates:
+        notes.append(t["duplicates"].format(count=report.duplicates))
+    order = [
+        Reason.ALLOW,
+        *[r for r in Reason if r not in {Reason.ALLOW, Reason.NO_MATCH}],
+        Reason.NO_MATCH,
+    ]
+    labels = {r.value: GUIDANCE[r][locale][0] for r in order}
+    filter_title = "Filtrer par motif" if fr else "Filter by reason"
+    all_label = "Tous les motifs" if fr else "All reasons"
+    columns = "".join(
+        f"<span>{x}</span>" for x in ("#", t["subject"], t["type"], t["finding"], t["confidence"])
+    )
+
+    def screen(nav: Navigation, selected: Sequence[Indexed]) -> str:
+        if nav.active:
+            subtitle = (
+                "Couverture du rapport complet. Résultats filtrés par motif."
+                if fr
+                else "Coverage is for the full report. Findings are filtered by reason."
+            )
+            content = f'<a class="return-home" href="{nav.home}">← {all_label}</a>'
+            content += f'<section class="ledger" style="--digits:{len(str(counts.total))}" aria-label="{t["items"]}">'
+            content += f'<div class="grid columns" aria-hidden="true">{columns}</div>'
+            content += "".join(_row(item, i, locale, expanded=False) for i, item in selected)
+            content += "</section>"
+        else:
+            subtitle = (
+                "Choisissez un motif pour consulter les constats et les vérifications conseillées."
+                if fr
+                else "Choose a reason to review the findings and suggested next steps."
+            )
+            content = f'<section class="reasons"><h2>{all_label}</h2>'
+            for group in nav.groups:
+                entry = rows[group.code][0][1]
+                category = entry.confidence.value
+                action = GUIDANCE[entry.reason][locale][1]
+                content += f"""<a class="reason-row {category}" href="{nav.link(group)}">
+<span class="status">{_icon(category)}{t[category]}</span>
+<span><strong>{escape(group.label)}</strong><small>{escape(action)}</small></span>
+<b>{group.count}</b>{_icon("chevron")}</a>"""
+            content += "</section>"
+        return document(
+            nav,
+            lang,
+            report.synthetic,
+            title=t["title"],
+            subtitle=subtitle,
+            filter_title=filter_title,
+            metrics=metrics,
+            content=content,
+            guide=t["coverage_note"] + " " + t["note"],
+            notice=" ".join(notes),
+        )
+
+    publish(path, rows, labels, screen)

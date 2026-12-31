@@ -1,0 +1,56 @@
+/* Shared compact layout for paginated reviews and comparison reports. */
+.folio .menu {padding:2rem 1rem; position:sticky; top:0; max-height:100vh; overflow:auto}
+.menu h2 {margin:0 .7rem 1rem; font-size:.75rem; color:var(--nav-muted); text-transform:uppercase; letter-spacing:.08em}
+.menu a {padding:.78rem .75rem; margin:.2rem 0; justify-content:space-between; color:var(--nav-text); border-radius:.4rem; overflow-wrap:anywhere}
+.menu a:hover {background:#213040}
+.menu a[aria-current] {background:#243f43; color:var(--mint); box-shadow:inset 3px 0 var(--mint)}
+.menu a:focus-visible {outline-color:var(--mint)}
+.menu a span {flex:none; white-space:nowrap; font:normal .8rem var(--mono)}
+.menu .version {margin-top:1.75rem}
+.folio .subtitle {color:var(--muted); font-size:.92rem; margin-block:.55rem 1.65rem; max-width:76ch}
+.folio .totals {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1rem; border-block:1px solid var(--line); margin:0 0 1.25rem; padding:1rem 0}
+.totals dt {font-size:.8rem; color:var(--muted); margin:0}
+.totals dd {font-size:clamp(1rem,1.8vw,1.32rem); font-weight:650; letter-spacing:-.02em; overflow-wrap:anywhere}
+.folio .collection-note {font-size:.85rem; margin-bottom:1.45rem}
+.reasons h2 {margin:1.25rem 0 .7rem}
+.reason-row {display:grid; grid-template-columns:8.6rem minmax(0,1fr) auto 1.1rem; gap:.9rem; padding:1.05rem 1.1rem; background:var(--paper); border:1px solid var(--line); border-top:0}
+.reason-row:first-of-type {border-radius:.7rem .7rem 0 0; border-top:1px solid var(--line)}
+.reason-row:last-child {border-radius:0 0 .7rem .7rem}
+.reason-row strong {color:var(--ink); font-size:.94rem; font-weight:630}
+.reason-row small {display:block; font-size:.84rem; margin-top:.16rem; font-weight:400; color:var(--muted)}
+.reason-row b {font:600 .94rem var(--mono)}
+.reason-row .chevron-icon {transform:rotate(-90deg)}
+.reason-row:hover {text-decoration:none; background:var(--wash)}
+.reason-row:hover strong {text-decoration:underline; text-underline-offset:.2rem}
+.return-home {display:inline-flex; margin:0 0 1rem; color:var(--accent)}
+.pager {display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; margin-top:1rem}
+.pager a,.pager strong {background:var(--paper); border:1px solid var(--line); border-radius:.35rem; padding:.55rem .85rem; font-size:.85rem}
+.pager strong {background:var(--wash); color:var(--accent); border-color:currentColor}
+.folio footer p {margin-top:.7rem}
+@media screen and (max-width:64rem) {
+  .folio .layout {display:block}
+  .folio aside,.folio article {display:block}
+  .folio article {padding:1.5rem 0}
+  .folio .menu {position:static; padding:.7rem 0; max-height:none}
+  .folio aside {margin:0 calc(var(--pad) * -1); padding-inline:var(--pad)}
+  .menu h2 {font-size:.7rem; margin:0 0 .35rem}
+  .menu nav {display:flex; overflow:auto; gap:.5rem; padding:.25rem}
+  .menu a {flex:none; padding:.62rem .7rem; margin:0; gap:.8rem; background:#1b2c3e}
+}
+@media screen and (max-width:40rem) {
+  .folio .totals {grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem}
+  .folio h1 {font-size:1.42rem}
+  .reason-row {grid-template-columns:minmax(0,1fr) auto 1rem; gap:.35rem .65rem; padding:1rem}
+  .reason-row .status {grid-column:1; grid-row:1}
+  .reason-row span:nth-child(2) {grid-column:1/-1; grid-row:2}
+  .reason-row b {grid-row:1; grid-column:2}
+  .reason-row .chevron-icon {grid-row:1; grid-column:3}
+  .pager a,.pager strong {padding:.5rem .65rem}
+}
+@media print {
+  .folio aside,.pager,.return-home {display:none}
+  .folio .layout,.folio article {display:block; padding:0}
+  .folio .reason-row {display:grid; break-inside:avoid}
+  .folio h1 {margin-top:1rem; font-size:1.7rem}
+  .folio .collection-note {border:1px solid var(--line)}
+}
