@@ -156,6 +156,8 @@
   function filter() {
     const text = normalize(query.value);
     const selected = ownerField ? ownerField.value : "";
+    const byName = selected && ownerField.tagName !== "SELECT";
+    const ownerQuery = byName ? normalize(selected) : "";
     const state = status ? status.value : "";
     const when = due ? due.value : "";
     const category = one('input[name="filter"]:checked')?.id || "all";
@@ -163,8 +165,8 @@
     filtered = [];
     rows.forEach((row, i) => {
       const person = row[4] || "";
-      const byOwner = !selected || (ownerField.tagName === "SELECT" ?
-        "o:" + person === selected : normalize(person || unassigned).includes(normalize(selected)));
+      const byOwner = !selected || (byName ?
+        normalize(person || unassigned).includes(ownerQuery) : "o:" + person === selected);
       const match = byOwner && (!state || state === row[5]) && (!when || when === row[6]) &&
         (!text || searchable[i].includes(text));
       if (!catalog) {
@@ -181,7 +183,10 @@
       document.querySelectorAll("section.changes").forEach(section => {
         const count = section.querySelectorAll("details:not(.filtered-out)").length;
         section.classList.toggle("filtered-out", !count);
-        section.querySelector("h2 span").textContent = count;
+        const counter = section.querySelector("h2 span");
+        if (!counter.dataset.total) counter.dataset.total = counter.textContent;
+        counter.textContent = String(count) === counter.dataset.total ?
+          counter.dataset.total : count + " / " + counter.dataset.total;
         const link = menu.get("#" + section.id);
         link.hidden = !count;
         link.querySelector("span").textContent = count;
@@ -191,14 +196,19 @@
       label("No matches", "Aucun résultat");
   }
   let wait;
-  tools.addEventListener("input", () => {
+  tools.addEventListener("input", event => {
+    if (event.target.tagName !== "INPUT") return;
     clearTimeout(wait);
     wait = setTimeout(filter, 90);
   });
   document.addEventListener("change", event => {
-    if (event.target.matches("select, input[type=radio]")) filter();
+    if (event.target.matches("select, input[type=radio]")) {
+      clearTimeout(wait);
+      filter();
+    }
   });
   one("#clear").addEventListener("click", () => {
+    clearTimeout(wait);
     tools.querySelectorAll("input, select").forEach(field => { field.value = ""; });
     if (type) type.value = "both";
     if (one("#all")) one("#all").checked = true;

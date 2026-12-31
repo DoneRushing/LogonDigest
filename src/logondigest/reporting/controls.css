@@ -65,6 +65,7 @@ button:focus-visible,.tools input:focus-visible,.jump input:focus-visible,#more 
  details:target {box-shadow:inset 3px 0 var(--accent)}
 }
 @media screen and (max-width:48rem) {
+ .tools {position:relative}
  .tools .query {flex-basis:100%}
  .tools label {flex:1 1 30%}
  .tools output {font-size:.79rem}
@@ -79,10 +80,14 @@ button:focus-visible,.tools input:focus-visible,.jump input:focus-visible,#more 
  .tools label {flex-basis:45%}
  .tools .query {flex-basis:100%}
  .tools button {flex:1}
- .tools output {flex-basis:100%; line-height:1.3}
+ .tools output {position:absolute; top:.07rem; right:0; line-height:1.3}
+ .tools:not(:has(select)) .query {flex:1 1 9rem}
+ .tools:not(:has(select)) button {flex:0 0 auto}
 }
 @media print {
  .tools,.page-tools,#pages,#more,button,.copy-id button {display:none!important}
  .folio #hits a {display:flex; break-inside:avoid}
  .timeline {font-size:.85rem}
+ .changes h2 [data-total] {font-size:0}
+ .changes h2 [data-total]::after {content:attr(data-total); font-size:.84rem}
 }

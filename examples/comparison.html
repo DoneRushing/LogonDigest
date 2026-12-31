@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-McuoEc9acPBRVnOeqqaLD8nwwxPkG5f5fohjmQhaAuE='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-qBknpxKUm0dBnH7CeHUJmyog2/LufbrVnWndhiIMXGY='; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>LogonDigest · Audit comparison</title><style>* {box-sizing:border-box}
@@ -543,6 +543,7 @@ button:focus-visible,.tools input:focus-visible,.jump input:focus-visible,#more 
  details:target {box-shadow:inset 3px 0 var(--accent)}
 }
 @media screen and (max-width:48rem) {
+ .tools {position:relative}
  .tools .query {flex-basis:100%}
  .tools label {flex:1 1 30%}
  .tools output {font-size:.79rem}
@@ -557,12 +558,16 @@ button:focus-visible,.tools input:focus-visible,.jump input:focus-visible,#more 
  .tools label {flex-basis:45%}
  .tools .query {flex-basis:100%}
  .tools button {flex:1}
- .tools output {flex-basis:100%; line-height:1.3}
+ .tools output {position:absolute; top:.07rem; right:0; line-height:1.3}
+ .tools:not(:has(select)) .query {flex:1 1 9rem}
+ .tools:not(:has(select)) button {flex:0 0 auto}
 }
 @media print {
  .tools,.page-tools,#pages,#more,button,.copy-id button {display:none!important}
  .folio #hits a {display:flex; break-inside:avoid}
  .timeline {font-size:.85rem}
+ .changes h2 [data-total] {font-size:0}
+ .changes h2 [data-total]::after {content:attr(data-total); font-size:.84rem}
 }
 </style></head>
 <body class="folio" data-export=""><main id="top">
@@ -911,6 +916,8 @@ LogonDigest</div>
   function filter() {
     const text = normalize(query.value);
     const selected = ownerField ? ownerField.value : "";
+    const byName = selected && ownerField.tagName !== "SELECT";
+    const ownerQuery = byName ? normalize(selected) : "";
     const state = status ? status.value : "";
     const when = due ? due.value : "";
     const category = one('input[name="filter"]:checked')?.id || "all";
@@ -918,8 +925,8 @@ LogonDigest</div>
     filtered = [];
     rows.forEach((row, i) => {
       const person = row[4] || "";
-      const byOwner = !selected || (ownerField.tagName === "SELECT" ?
-        "o:" + person === selected : normalize(person || unassigned).includes(normalize(selected)));
+      const byOwner = !selected || (byName ?
+        normalize(person || unassigned).includes(ownerQuery) : "o:" + person === selected);
       const match = byOwner && (!state || state === row[5]) && (!when || when === row[6]) &&
         (!text || searchable[i].includes(text));
       if (!catalog) {
@@ -936,7 +943,10 @@ LogonDigest</div>
       document.querySelectorAll("section.changes").forEach(section => {
         const count = section.querySelectorAll("details:not(.filtered-out)").length;
         section.classList.toggle("filtered-out", !count);
-        section.querySelector("h2 span").textContent = count;
+        const counter = section.querySelector("h2 span");
+        if (!counter.dataset.total) counter.dataset.total = counter.textContent;
+        counter.textContent = String(count) === counter.dataset.total ?
+          counter.dataset.total : count + " / " + counter.dataset.total;
         const link = menu.get("#" + section.id);
         link.hidden = !count;
         link.querySelector("span").textContent = count;
@@ -946,14 +956,19 @@ LogonDigest</div>
       label("No matches", "Aucun résultat");
   }
   let wait;
-  tools.addEventListener("input", () => {
+  tools.addEventListener("input", event => {
+    if (event.target.tagName !== "INPUT") return;
     clearTimeout(wait);
     wait = setTimeout(filter, 90);
   });
   document.addEventListener("change", event => {
-    if (event.target.matches("select, input[type=radio]")) filter();
+    if (event.target.matches("select, input[type=radio]")) {
+      clearTimeout(wait);
+      filter();
+    }
   });
   one("#clear").addEventListener("click", () => {
+    clearTimeout(wait);
     tools.querySelectorAll("input, select").forEach(field => { field.value = ""; });
     if (type) type.value = "both";
     if (one("#all")) one("#all").checked = true;
