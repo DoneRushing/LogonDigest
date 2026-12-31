@@ -1,12 +1,12 @@
 """Source checkout only. Keep the offline CLI independent of network libraries."""
 
-import argparse
 import getpass
 import json
 import sys
 import warnings
 from pathlib import Path
 
+from logondigest.arguments import SafeParser
 from logondigest.comparison import summarize
 from logondigest.config import Scope, check_dc, local_path, require_https
 from logondigest.exceptions import AuditError
@@ -66,12 +66,6 @@ def _collect_bound(args, conn, scope, domain, password):
     }
 
 
-class SafeParser(argparse.ArgumentParser):
-    def error(self, message):
-        # argparse normally repeats unrecognized arguments, including retired secrets.
-        super().error("Invalid arguments. Use --help. Secrets are accepted only by masked prompts.")
-
-
 def _secret(label: str) -> str:
     try:
         with warnings.catch_warnings():
@@ -87,6 +81,7 @@ def _secret(label: str) -> str:
 def parser():
     ap = SafeParser(
         description="Authorized directory review. Credentials use masked prompts.",
+        epilog="Offline commands: demo, report, compare, track. Run <command> --help for options.",
         allow_abbrev=False,
     )
     ap.add_argument("--dc", help="Directory host names separated by commas")

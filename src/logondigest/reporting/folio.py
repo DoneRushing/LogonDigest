@@ -10,12 +10,13 @@ from .labels import MESSAGES
 from .pages import Navigation
 
 
-@lru_cache(maxsize=1)
-def _assets() -> tuple[str, str, str]:
+@lru_cache(maxsize=2)
+def _assets(comparison: bool) -> tuple[str, str, str]:
     assets = files("logondigest.reporting")
-    style = "\n".join(
-        assets.joinpath(f).read_text(encoding="utf-8") for f in ("report.css", "folio.css")
-    )
+    sheets = ["report.css", "folio.css"]
+    if comparison:
+        sheets.append("changes.css")
+    style = "\n".join(assets.joinpath(f).read_text(encoding="utf-8") for f in sheets)
     return (
         style,
         assets.joinpath("logo.svg").read_text(encoding="utf-8"),
@@ -65,10 +66,11 @@ def document(
     content: str,
     guide: str,
     notice: str = "",
+    comparison: bool = False,
 ) -> str:
     fr = lang == "fr"
     t = {k: v[int(fr)] for k, v in MESSAGES.items()}
-    style, mark, icons = _assets()
+    style, mark, icons = _assets(comparison)
     total = sum(group.count for group in nav.groups)
     home = "Vue d’ensemble" if fr else "Overview"
     links = []

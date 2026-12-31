@@ -6,7 +6,13 @@ if __name__ == "__main__":
     from pathlib import Path
 
     sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
-    if sys.argv[1:2] in (["demo"], ["report"], ["--version"]):
+    if __spec__ is not None or sys.argv[1:2] in (
+        ["demo"],
+        ["report"],
+        ["compare"],
+        ["track"],
+        ["--version"],
+    ):
         from logondigest.cli import main
     else:
         from adapters.cli import main

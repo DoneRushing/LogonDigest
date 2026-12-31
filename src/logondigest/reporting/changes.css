@@ -1,0 +1,41 @@
+/* Changes keep the observation on each side visible, even without expanding a row. */
+.changes {margin:1.75rem 0 2.25rem; scroll-margin-top:1.5rem}
+.changes h2 {display:flex; align-items:center; gap:.68rem}
+.changes h2 span {font:500 .84rem var(--mono); color:var(--muted)}
+.changes p {font-size:.875rem; color:var(--muted); margin:.28rem 0 1rem}
+.change-list {border:1px solid var(--line); background:var(--paper); border-radius:.72rem}
+.change:first-child,.change:first-child summary {border-top:0; border-top-left-radius:.72rem; border-top-right-radius:.72rem}
+.change summary {display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 1rem minmax(0,1fr) minmax(0,.61fr) 1rem; gap:1rem; align-items:center; padding:1rem 1.15rem; overflow-wrap:anywhere}
+.change .resource,.change summary small {display:block}
+.change .scope,.change summary small {margin-top:.18rem; font-size:.78rem; color:var(--muted)}
+.change summary small {margin:0 0 .14rem}
+.change .direction {color:var(--muted)}
+.change .decision {color:var(--accent); font-size:.82rem; font-weight:600; text-align:right}
+.record {display:flex; gap:.8rem 2rem; flex-wrap:wrap; margin:0; padding:0 1.15rem 1.15rem; font-size:.85rem; overflow-wrap:anywhere}
+.record div:first-child dd {font:normal .8rem/1.5 var(--mono); user-select:all}
+.record div {min-width:0}
+.record div:nth-child(4) {flex-basis:100%}
+.record dt {font-size:.77rem; color:var(--muted); margin-bottom:.2rem}
+.change-link {justify-content:space-between; gap:1rem; padding:1.05rem 1.2rem; background:var(--paper); border:1px solid var(--line); border-radius:.65rem; margin-bottom:.65rem}
+.change-link strong {font-weight:630; font-size:.95rem; color:var(--ink)}
+.change-link small {display:block; font-size:.86rem; font-weight:400; margin-top:.16rem; color:var(--muted)}
+.change-link b {margin-left:auto; font:600 .95rem var(--mono)}
+.change-link .chevron-icon {transform:rotate(-90deg)}
+.change-link:hover {background:var(--wash); text-decoration:none}
+.change-link:hover strong {text-decoration:underline; text-underline-offset:.2rem}
+@media screen and (max-width:48rem) {
+  .change summary {grid-template-columns:minmax(0,1fr) 1rem minmax(0,1fr) 1rem; gap:.85rem .55rem; padding:1rem}
+  .change .resource {grid-area:1/1/2/3}
+  .change .decision {grid-area:1/3/2/4}
+  .change summary .chevron-icon {grid-area:1/4/2/5}
+  .change .before {grid-area:2/1/3/2}
+  .change .direction {grid-area:2/2/3/3}
+  .change .after {grid-area:2/3/3/5}
+  .changes {margin:1.3rem 0}
+  .record {gap:.8rem 1rem; padding-inline:1rem}
+}
+@media print {
+  .folio .change-link {display:flex; break-inside:avoid}
+  .changes h2,.changes p {break-after:avoid}
+  .change summary {grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 1rem minmax(0,1fr) minmax(0,.65fr); gap:.6rem; padding:.7rem}
+}

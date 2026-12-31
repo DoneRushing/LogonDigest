@@ -5,7 +5,8 @@ build-backend = "hatchling.build"
 [project]
 name = "logondigest"
 dynamic = ["version"]
-description = "Local evidence reports for access reviews"
+description = "Review Active Directory permissions and sign-in paths in offline HTML reports."
+keywords = ["active-directory", "access-review", "acl", "python", "offline"]
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "DoneRushing" }]
@@ -40,7 +41,8 @@ packages = ["src/logondigest"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-  "src/logondigest", "tests/conftest.py", "tests/unit", "examples/audit.json",
+  "src/logondigest", "tests/conftest.py", "tests/unit",
+  "examples/audit.json", "examples/audit-after.json", "examples/tracking.json",
   "schema/audit.schema.json", "README.md", "LICENSE", "CHANGELOG.md", "SECURITY.md", "pyproject.toml",
 ]
 

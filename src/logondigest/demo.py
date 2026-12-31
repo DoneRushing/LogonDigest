@@ -1,5 +1,7 @@
 """Fictional, reproducible observations. No endpoints, accounts or credentials."""
 
+from dataclasses import replace
+
 from .models import Collection, Observation, Reason, Report, Subject
 
 # Stable fixture IDs are explicit and shared by both languages.
@@ -30,3 +32,24 @@ def demo(lang: str = "en") -> Report:
         identity_space=DEMO_SPACE,
         collection=Collection.COMPLETE,
     )
+
+
+def later_demo(lang: str = "en") -> Report:
+    """A second snapshot, deliberately reordered and covering every comparison outcome."""
+    earlier = demo(lang)
+    revisions = {
+        f"{1:032x}": Reason.NO_MATCH,
+        f"{2:032x}": Reason.NO_MATCH,
+        f"{4:032x}": Reason.UNREADABLE,
+    }
+    new = Observation(
+        "Espace de formation" if lang == "fr" else "Training workspace",
+        Subject.PATH,
+        Reason.ALLOW,
+        f"{13:032x}",
+    )
+    rows = [new]
+    for row in reversed(earlier.items):
+        if row.resource_id != f"{7:032x}":
+            rows.append(replace(row, reason=revisions.get(row.resource_id or "", row.reason)))
+    return replace(earlier, items=tuple(rows))
