@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="292" viewBox="0 0 1280 292" role="img" aria-labelledby="title desc">
+  <title id="title">LogonDigest</title>
+  <desc id="desc">Active Directory access reviews. The LogonDigest check mark and connected lines representing declared references.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2=".55">
+      <stop stop-color="#0e2b2c"/>
+      <stop offset="1" stop-color="#14433e"/>
+    </linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#91e0bb" opacity=".21"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="292" rx="22" fill="url(#bg)"/>
+  <rect x="675" width="600" height="292" rx="24" fill="url(#grid)"/>
+  <g fill="none" stroke="#387c6c" stroke-width="2">
+    <path d="M845 0v38q0 12 12 12h114q24 0 24 24v146q0 22 22 22h90q12 0 12 12v38"/>
+    <path d="M743 292v-34q0-16 16-16h95q22 0 22-22V167q0-21 21-21h283q16 0 16-16V0"/>
+    <path d="M1262 212h-61q-16 0-16-16v-29q0-21-21-21" stroke-dasharray="4 7"/>
+    <path d="M771 82h82q23 0 23 23v41" stroke-dasharray="4 7"/>
+    <path d="M742 146h114a20 20 0 0 1 40 0h99v-42q0-22 22-22h77q16 0 16-16V0" stroke="#6cdbaf" stroke-width="3"/>
+    <path d="M995 146h68q20 0 20 20v17q0 18 18 18h36" stroke="#6cdbaf" stroke-width="3"/>
+  </g>
+  <g stroke="#76e6b9" stroke-width="3" fill="#113331">
+    <circle cx="742" cy="146" r="7"/><circle cx="876" cy="146" r="7"/>
+    <circle cx="1110" cy="50" r="7"/><circle cx="995" cy="146" r="32"/>
+  </g>
+  <circle cx="995" cy="146" r="24" fill="#76e6b9"/>
+  <path d="m984 146 8 8 15-17" stroke="#12413b" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#4a8f7e"><circle cx="771" cy="82" r="6"/><circle cx="845" cy="50" r="6"/><circle cx="1196" cy="82" r="6"/><circle cx="876" cy="219" r="6"/><circle cx="1080" cy="242" r="6"/><circle cx="1185" cy="197" r="6"/></g>
+  <rect x="1129" y="193" width="16" height="16" rx="4" fill="#ffbc66"/>
+  <g transform="translate(62 68) scale(1.55)">
+    <rect x="1" y="1" width="62" height="62" rx="16" fill="#174640" stroke="#377c6b"/>
+    <path d="M17 15v31h15a15.5 15.5 0 0 0 0-31h-4" stroke="#77e6ba" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <path d="m26 31 4 4 8-9" stroke="#fff9ed" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </g>
+  <g font-family="DejaVu Sans, sans-serif">
+    <text x="185" y="140" font-size="68" letter-spacing="-3.7" fill="#f3f9f4" font-weight="700">Logon<tspan fill="#7fe8ba">Digest</tspan></text>
+    <text x="64" y="218" font-size="27" letter-spacing="-.6" fill="#d1e8de">Active Directory access reviews</text>
+  </g>
+</svg>

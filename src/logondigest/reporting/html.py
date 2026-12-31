@@ -31,7 +31,7 @@ def render(report: Report, lang: str = "en") -> str:
     text = {key: pair[locale] for key, pair in MESSAGES.items()}
     assets = files("logondigest.reporting")
     style = assets.joinpath("report.css").read_text(encoding="utf-8")
-    mark = assets.joinpath("mark.svg").read_text(encoding="utf-8")
+    mark = assets.joinpath("logo.svg").read_text(encoding="utf-8")
     counts = summarize(report)
     categories = {
         Confidence.CONFIRMED.value: counts.confirmed,

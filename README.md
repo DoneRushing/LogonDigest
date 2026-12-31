@@ -1,223 +1,86 @@
-# logondigest
+![LogonDigest · Active Directory access reviews](docs/assets/banner.svg)
 
-BloodHound CE doesn't see two things that decide a lot of real intrusions: the
-paths a user executes at logon, and the fine-grained object ACLs whose property
-GUIDs the default collector never maps.
+[![CI](https://github.com/DoneRushing/LogonDigest/actions/workflows/ci.yml/badge.svg)](https://github.com/DoneRushing/LogonDigest/actions/workflows/ci.yml)
+[![Python 3.10 to 3.14](https://img.shields.io/badge/Python-3.10–3.14-235d52)](#compatibility)
+[![Package coverage gate 95%](https://img.shields.io/badge/offline_coverage_gate-95%25-197555)](.github/workflows/ci.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-334956)](LICENSE)
 
-`logondigest` collects both over LDAP and SMB in a single run and emits an
-[OpenGraph](https://bloodhound.specterops.io/opengraph/overview) payload you
-upload to BloodHound.
+[Guide en français](docs/fr.md) · [Local report](examples/report.html) · [Evidence and limitations](docs/evidence.md) · [Changes](CHANGELOG.md)
 
-```
-Principal -[LogonPath_Write]-> LogonPath_Target -[LogonPath_UsedBy]-> User
-Principal -[LogonPath_WriteAttr]-> AD object        (attribute named in the edge)
-Principal -[LogonPath_ExtendedRight]-> AD object    (right named in the edge)
-Principal -[LogonPath_WriteObject]-> AD object      (generic write ACE)
-```
+**LogonDigest** helps administrators review permissions on Active Directory objects and paths referenced at sign-in. It distinguishes an observed allow entry from an incomplete check. Reports work offline in a browser and include a suggested review step for each observation.
 
-## What it collects
+## Try it with fictional data
 
-**Logon-executed paths** — attributes that run or are read when a user logs on:
+From this checkout, install the reporting CLI with [pipx](https://pipx.pypa.io/).
 
-| Attribute | Resolved to |
-|---|---|
-| `scriptPath` | `\\<domain>\NETLOGON\<name>` when relative, used as-is when UNC |
-| `homeDirectory` | UNC, or flagged `local_only` |
-| `profilePath` | UNC, or flagged `local_only` |
-| `msTSHomeDirectory` | UNC, or flagged `local_only` |
-| `msTSProfilePath` | UNC, or flagged `local_only` |
-
-**Scripts pushed by GPO** — every policy object (`gPCFileSysPath`) is walked for
-`User\Scripts\Logon` and `Machine\Scripts\Startup`, both `scripts.ini` and
-`psscripts.ini`. Each declared script becomes a `LogonPath_Target` node with a
-`LogonPath_UsedBy` edge to the GPO's `objectid`, so a writable script that runs
-on every machine of the domain shows up as a path.
-
-For each target it reads the DACL over SMB and keeps write-bearing ACEs
-(`GenericAll`, `GenericWrite`, `WriteData`, `AppendData`, `WriteDAC`,
-`WriteOwner`).
-
-**Object ACLs** — reads `nTSecurityDescriptor` on users, computers and groups
-and resolves ACE GUIDs through the schema:
-
-- `schemaIDGUID` → attribute name (`CN=Schema,CN=Configuration,...`)
-- `rightsGuid` → extended right name (`CN=Extended-Rights,CN=Configuration,...`)
-
-so an ACE granting write on `servicePrincipalName`, `msDS-KeyCredentialLink`,
-`msDS-AllowedToActOnBehalfOfOtherIdentity`, `altSecurityIdentities` and friends
-becomes an edge with the attribute and the known attack in its properties.
-
-## Requirements
-
-- BloodHound CE **v8.0.0+** on PostgreSQL for a structured graph and full
-  pathfinding (BloodHound Enterprise also works). On Neo4j many OpenGraph
-  features work with functional and performance limits.
-- Python 3.8+, `pip install ldap3 impacket`
-- A domain account able to read `nTSecurityDescriptor` on the target objects
-  (a standard authenticated user reads most of them) and `READ_CONTROL` on the
-  script/home targets.
-
-## Usage
-
-One command, from a DC IP and credentials — the domain, naming contexts, schema
-and extended rights are discovered after the bind:
-
-```bash
-./logondigest.py --dc 10.10.10.10 -u user -p 'Passw0rd!' --out payload.json
+```sh
+pipx install .
+logondigest demo --json audit-demo.json --html report-demo.html
 ```
 
-```bash
-# logon paths only / object ACLs only
-./logondigest.py --dc 10.10.10.10 -u user -p 'pass' --mode paths
-./logondigest.py --dc 10.10.10.10 -u user -p 'pass' --mode objects
+Open `report-demo.html` locally. Filter by confidence and expand a row to see the recommended check. The report has no scripts, telemetry, external fonts or API calls. Choose fresh file names for each export.
 
-# LDAP only, no SMB (dry run)
-./logondigest.py --dc 10.10.10.10 -u user -p 'pass' --no-acl
-
-# pass-the-hash for the SMB side
-./logondigest.py --dc 10.10.10.10 -u user -H aad3b435b51404ee:...:nthash
-
-# also dump the raw LDAP result as LDIF
-./logondigest.py --dc 10.10.10.10 -u user -p 'pass' --ldif dump.ldif
-
-# LDAPS (falls back to 389 with a warning if 636 is broken)
-./logondigest.py --dc dc01.corp.local -u user -p 'pass' --ldaps
-
-# several domain controllers in one payload
-./logondigest.py --dc "dc01.corp.local, dc02.corp.local" -u user -p 'pass'
-
-# skip GPO parsing, and how many parallel SMB readers
-./logondigest.py --dc 10.10.10.10 -u user -p 'pass' --no-gpo --threads 16
+```text
+12 observations | 6 confirmed | 3 potential | 3 indeterminate
+Coverage 9/12 (75.0%)
 ```
 
-## Streaming results to your machine
+![Offline report with coverage, evidence and a review step](docs/assets/report.png)
 
-Useful when the collector runs from a host with no usable filesystem or no way
-to get the file back. The operator listens, the target streams logs and
-artifacts as newline-delimited JSON:
+The demo checks six paths and six objects. Three of the paths have insufficient evidence. The 75% figure measures how much of this sample could be assessed. It says nothing about the percentage of secure accounts.
 
-```bash
-# operator
-./logondigest.py --listen 4444
+To validate an existing [audit file](examples/audit.json) and render it in French, run the following command.
 
-# target
-./logondigest.py --dc 10.10.10.10 -u user -p 'pass' --exfil 10.10.14.2:4444
+```sh
+logondigest report examples/audit.json --lang fr --html report-fr.html
 ```
 
-The listener prints the log lines as they arrive and writes every received
-`payload` / `ldif` message to a local file. If the stream cannot be
-established the run continues locally and says so; it never blocks collection.
+## Reading a result
 
-Output summary:
+| Confidence | Evidence in the reviewed ACL | What to do |
+| --- | --- | --- |
+| **Confirmed** | No matching allow entry in the ACL that was read and parsed | Keep the conclusion scoped to this check |
+| **Potential** | A matching allow entry was observed | Ask the owner to verify effective access and business need |
+| **Indeterminate** | Evidence was unavailable, incomplete, conflicting or out of scope | Document the gap and request owner verification |
 
-```
-[+] schema : 1543 attributs, 42 droits etendus
-[+] 812 objets
-[+] 0 noeuds, 396 aretes -> payload.json
-    LogonPath_WriteAttr          211
-    LogonPath_WriteObject        105
-    LogonPath_ExtendedRight       63
-    LogonPath_UsedBy              17
-[+] ecritures d'attribut a impact : 38
-    serviceprincipalname -> S-1-5-21-...-1105 (targeted_kerberoast)
-```
+A configuration reference is a separate confirmed fact. It does not prove execution. The [evidence guide](docs/evidence.md) covers missing descriptors, inheritance, mixed entries and false positives.
 
-## One command, no manual steps
+## BloodHound CE view
 
-With API access to BloodHound the whole chain runs in a single command: the
-extension is installed, then the payload is uploaded to an ingest job and the
-job status is polled until it completes.
+![BloodHound CE Explore view with Studio profile and Studio shared folder linked to five fictional users](docs/assets/bloodhound.png)
 
-```bash
-./logondigest.py --dc 10.10.10.10 -u user -p 'pass' \
-    --bloodhound https://bh.local --bh-user admin --bh-pass 'adminpass'
-```
+*BloodHound CE 9.11.2 frontend with [mock API data](examples/graph-view.json). Two fictional paths and five fictional users give seven nodes and six declared references. No domain or ingestion service was used for this screenshot.*
 
-Output of that run:
+The [LogonPath schema](schema/schema.json) marks all five relationship kinds as non-traversable. A displayed relationship describes evidence for review. Automatic pathfinding through these relationships is intentionally disabled. Review [compatibility changes](CHANGELOG.md) before replacing an older schema.
 
-```
-[+] extension LogonPath installee (HTTP 201)
-[*] job d'upload 7
-[+] fichier envoye, job 7 cloture
-    job 7 : Complete
-[+] ingestion terminee
-```
+## Compatibility
 
-Sequence used: `PUT /api/v2/extensions` → `POST /api/v2/file-upload/start` →
-`POST /api/v2/file-upload/{id}` → `POST /api/v2/file-upload/{id}/end` →
-`GET /api/v2/file-upload`. Pass `--bh-token` instead of user/pass to reuse an
-existing JWT.
+| Component | Support or verification |
+| --- | --- |
+| Reporting CLI | Python 3.10–3.14 on Linux. No third-party runtime packages |
+| Browser | Standalone HTML in current browsers. Filters and disclosures tested in Chromium with JavaScript disabled |
+| Report input | `logondigest.audit/1` UTF-8 JSON, up to 16 MiB. OpenGraph and LDIF are separate formats |
+| Source checkout | `logondigest.py` delegates to `adapters/`. The original directory and file integrations remain source-only |
+| Directory transport | Verified LDAPS only, no automatic downgrade or referral chasing |
+| Optional API | Verified HTTPS only, no redirects. Response handling tested with mocks |
+| BloodHound | CE 9.11.2 frontend rendering verified with fictional fixtures. Live ingestion and directory compatibility remain unverified |
 
-Without API access, `--zip` writes two drag-and-drop archives:
+The wheel installs `demo` and `report`. The source adapter's optional `--audit FILE` writes the local input for `report` alongside its separate OpenGraph export. The `--no-acl` boundary excludes SMB, including policy script reads. Directory operations can still occur. See [security and data handling](SECURITY.md) before handling real data.
 
-```bash
-./logondigest.py --dc 10.10.10.10 -u user -p 'pass' --zip
-# payload.zip            -> File Ingest
-# payload-extension.zip  -> OpenGraph Management (contains schema.json)
+## Development
+
+```sh
+python -m pip install ".[dev]"
+ruff check .
+ruff format --check .
+mypy
+python -m pytest --cov --cov-report=term-missing
+python -m coverage report --include='src/logondigest/*' --fail-under=95
+python -m build
 ```
 
-Install the extension first, then the data. Without the schema the payload
-still ingests as a generic graph: searchable, but not path-findable.
-
-## Querying
-
-Shortest path that goes through a writable logon script:
-
-```cypher
-MATCH p=shortestPath((s:User {owned:true})-[*1..]->(u:User))
-WHERE ANY(r IN relationships(p) WHERE type(r) STARTS WITH "LogonPath_")
-RETURN p
-```
-
-Targeted kerberoast via a property write:
-
-```cypher
-MATCH p=(a)-[r:LogonPath_WriteAttr]->(b)
-WHERE r.attribute = "serviceprincipalname"
-RETURN p
-```
-
-Everything an attacker can reach by writing an attribute with a known impact:
-
-```cypher
-MATCH p=(a)-[r:LogonPath_WriteAttr]->(b)
-WHERE r.attack <> ""
-RETURN p
-```
-
-## Known limits
-
-- Local paths (`C:\...`) have no remotely readable ACL: flagged `local_only`,
-  no write edge emitted.
-- One forest per run: several `--dc` values are collected into one payload, but
-  cross-domain SIDs resolved by name only work inside the domains you passed.
-- File ACLs need either a working SMB2 `QUERY_INFO` or `smbcacls` on the host
-  running the collector. Some servers return an empty security descriptor to
-  impacket (seen on Server 2019) — the fallback covers it only when `smbcacls`
-  is installed, otherwise the node carries `acl_error`.
-- Inherited ACEs are kept as edges: a grant inherited from a parent share is
-  real, it just isn't a direct grant.
-- The edges attach to existing AD nodes by `objectid` (the SID). If SharpHound
-  has not collected the domain, those endpoints do not resolve and the edges
-  are dropped.
-- Tested offline against synthetic security descriptors. The LDAP bind, the
-  SMB descriptor read and the schema resolution need a live domain.
-
-## Roadmap
-
-- [x] extension `schema.json`
-- [x] GPO script collection (`gPCFileSysPath` → `Scripts.ini` → SYSVOL ACL)
-- [x] ingest via API (`PUT /api/v2/extensions`, then `file-upload/start|{id}|{id}/end`)
-- [ ] ACE inheritance chain in edge properties
-
-## Legal
-
-For authorized security testing only. You need explicit permission to query a
-domain and read its ACLs.
-
-BloodHound is a trademark of SpecterOps. This project is not affiliated with,
-sponsored by, or endorsed by SpecterOps.
+[CI](.github/workflows/ci.yml) checks Python 3.10–3.14, measures branch coverage, tests the installed wheel and compares both demo files with the committed examples. The package coverage gate is 95%. The full suite, including legacy adapters, has a separate 60% gate. See the [release checklist](docs/development.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+[MIT](LICENSE) © DoneRushing. BloodHound is a trademark of SpecterOps. This project is independent. See [third-party credits](docs/assets/NOTICE.md) for the UI screenshot.

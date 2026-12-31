@@ -1,0 +1,34 @@
+# Development and release checklist
+
+## Components
+
+| Directory | Responsibility |
+| --- | --- |
+| `src/logondigest/` | Offline CLI, scope validation, evidence model and errors |
+| `src/logondigest/reporting/` | Private file creation, HTML renderer, labels and local assets |
+| `src/logondigest/comparison/` | Coverage totals for paths and objects within a report |
+| `adapters/` | Source-only directory, graph, legacy file, transport and API integration code |
+| `schema/` | Independently versioned LogonPath extension |
+| `tests/unit/` | Offline package and input contract tests |
+| `tests/adapters/` | Mocked failure handling, scope boundaries and example consistency |
+
+## Verification
+
+Run the [development commands](../README.md#development) in a virtual environment. The test suite blocks socket connections, binding and DNS resolution. It does not require credentials, a directory, file server or BloodHound deployment.
+
+The CI workflow requires 60% aggregate line and branch coverage and 95% for the offline package. Coverage of the original network adapters is limited. The [BloodHound status definitions](https://github.com/SpecterOps/BloodHound/blob/v9.11.2/packages/javascript/bh-shared-ui/src/utils/jobs.ts#L62-L73) distinguish completed, canceled and partially completed jobs.
+
+To refresh demo artifacts, render them into an empty output directory, review the differences and then update the checked-in copies. The CLI intentionally refuses overwrites.
+
+```sh
+logondigest demo --json audit-demo.json --html report-demo.html
+logondigest report audit-demo.json --lang fr --html report-fr.html
+```
+
+## Versioning
+
+1. Set the package version in `src/logondigest/__init__.py` and update `CHANGELOG.md`. Replace the unreleased marker with the release date when preparing the tag. The schema follows its own version.
+2. Regenerate the examples and review the HTML in both languages on narrow and wide screens. Confirm that only fictional data appears in the screenshots.
+3. Build the wheel and source archive. Install the wheel with pipx in a fresh directory, check `logondigest --version` and compare the demo files byte for byte with the examples.
+4. After review and merge, a maintainer can push a matching semantic version tag. For example, package version `0.2.0` maps to `v0.2.0`.
+5. The tag workflow verifies the wheel name, version and release notes. The draft job checks SHA-256 sums and attaches both distributions to a draft GitHub release. Review that draft before publishing. The workflow never publishes to PyPI.
